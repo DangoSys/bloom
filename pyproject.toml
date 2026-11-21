@@ -1,0 +1,25 @@
+[project]
+name = "bloom"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "datasets",
+    "deepspeed",
+    "huggingface-hub",
+    "torch>=2.8",
+    "trl>=0.29",
+    "vllm==0.11.1",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.6.2",
+]

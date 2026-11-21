@@ -1,0 +1,3 @@
+- insert:
+    - id: bloom-model-tunnel
+      name: "@bloom/dsh-model-tunnel"

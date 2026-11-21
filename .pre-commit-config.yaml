@@ -1,0 +1,15 @@
+exclude: ^console/thirdparty/
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.0
+    hooks:
+      - id: ruff-format
+        types_or: [python, pyi]
+  - repo: local
+    hooks:
+      - id: prettier-format
+        name: Prettier format
+        entry: prettier --write
+        language: node
+        additional_dependencies: ["prettier@3.6.2"]
+        types_or: [javascript, json, yaml]

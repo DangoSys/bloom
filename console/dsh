@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")" && pwd)"
+export DSH_HOME="${DSH_HOME:-$root/.dsh}"
+export DSH_PROFILE=web
+export BLOOM_API_KEY="${BLOOM_API_KEY:-bloom-local}"
+
+cd "$root/thirdparty/deepseek-harness"
+exec corepack pnpm dsh "$@"

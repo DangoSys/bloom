@@ -1,0 +1,8 @@
+.aws
+.venv
+/models/Qwen3-8B/
+/models/Qwen3-8B-GRPO/
+__pycache__/
+output/
+infer-bake/
+.ruff_cache/
