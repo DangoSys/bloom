@@ -1,0 +1,18 @@
+- id: agent-default-model
+  config:
+    provider: teacher
+    model: gpt-6.2-sol
+
+- id: llm-pi-ai
+  config:
+    providers:
+      teacher:
+        displayName: Teacher
+        api: openai-responses
+        apiKeyEnv: OPENAI_API_KEY
+        baseURL: https://api.openai.com/v1
+        models:
+          - id: gpt-6.2-sol
+            contextWindow: 256000
+            maxTokens: 32768
+            input: [text]

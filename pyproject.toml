@@ -1,14 +1,25 @@
 [project]
 name = "bloom"
 version = "0.1.0"
-requires-python = ">=3.10"
+requires-python = ">=3.12,<3.14"
 dependencies = [
     "datasets",
-    "deepspeed",
+    "deepspeed>=0.20.0",
+    "harbor",
     "huggingface-hub",
+    "tiktoken",
     "torch>=2.8",
     "trl>=0.29",
-    "vllm==0.11.1",
+    "xgrammar",
+]
+
+[tool.uv]
+default-groups = ["train", "dev"]
+conflicts = [
+    [
+        { group = "train" },
+        { group = "serve" },
+    ],
 ]
 
 [tool.uv.sources]
@@ -20,6 +31,14 @@ url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
 [dependency-groups]
+train = [
+    "flash-linear-attention>=0.6.1",
+    "peft>=0.22.0",
+    "transformers>=5.26.0",
+]
+serve = [
+    "vllm==0.11.1",
+]
 dev = [
     "pre-commit>=4.6.2",
 ]

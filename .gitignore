@@ -2,7 +2,13 @@
 .venv
 /models/Qwen3-8B/
 /models/Qwen3-8B-GRPO/
+/models/Qwen3-8B-SFT/
+/models/Qwen4-35B-A3B/
+/models/Qwen4-35B-A3B-GRPO/
+/models/Qwen4-35B-A3B-SFT/
 __pycache__/
 output/
+train/dataset/ball/qwen4/
+train/online/rollouts/
 infer-bake/
 .ruff_cache/

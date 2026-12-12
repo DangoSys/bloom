@@ -1,0 +1,37 @@
+- id: agent-default-model
+  config:
+    provider: bloom
+    model: Qwen4-35B-A3B-SFT
+
+- id: compaction-basic
+  config:
+    summarizationProvider: bloom
+    summarizationModel: Qwen4-35B-A3B
+    thresholdRatio: 0.85
+    headroomTokens: 16384
+    maxTokens: 12288
+
+- id: llm-pi-ai
+  config:
+    providers:
+      bloom:
+        displayName: Bloom
+        api: openai-completions
+        apiKeyEnv: BLOOM_API_KEY
+        baseURL: http://172.17.0.1:8000/v1
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: Qwen4-35B-A3B-SFT
+            contextWindow: 131072
+            maxTokens: 8192
+            input: [text]
+          - id: Qwen4-35B-A3B-GRPO
+            contextWindow: 131072
+            maxTokens: 8192
+            input: [text]
+          - id: Qwen4-35B-A3B
+            contextWindow: 131072
+            maxTokens: 8192
+            input: [text]
