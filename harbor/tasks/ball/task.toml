@@ -15,7 +15,3 @@ docker_image = "bloom-dsh-sandbox:latest"
 workdir = "/workspace/buckyball"
 cpus = 4
 memory_mb = 8192
-
-[environment.env]
-BBDEV_REMOTE = "${BBDEV_REMOTE:-http://192.168.99.15:5300}"
-BLOOM_BALL_NAME = "${BLOOM_BALL_NAME:-vec_add_i16}"

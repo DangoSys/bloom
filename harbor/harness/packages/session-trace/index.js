@@ -5,11 +5,9 @@ export const name = "bloom-session-trace";
 export const inject = ["sessions"];
 
 /** Export committed session events locally as timestamped JSONL files. */
-export function apply(ctx, config = {}) {
+export function apply(ctx) {
   const directory =
-    process.env.BLOOM_TRACE_DIR ||
-    config.traceDir ||
-    join(process.env.DSH_HOME, "traces");
+    process.env.BLOOM_TRACE_DIR || join(process.env.DSH_HOME, "traces");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
 
   const timestamp = () => {

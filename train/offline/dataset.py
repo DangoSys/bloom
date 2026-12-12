@@ -98,8 +98,7 @@ def _mask_assistant_only(input_ids, tokenizer):
 
 
 def build_dataset(trace_path, tokenizer, max_length=16384, weights=None):
-    path = Path(trace_path)
-    files = sorted(path.glob("*.jsonl")) if path.is_dir() else [path]
+    files = sorted(Path(trace_path).glob("*.jsonl"))
     sessions = defaultdict(list)
     for f in files:
         if f.name == "scores.jsonl":

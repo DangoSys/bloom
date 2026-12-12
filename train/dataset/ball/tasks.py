@@ -1,19 +1,16 @@
-"""Ball-level task definitions, Chinese prompt, and bbdev verification."""
+"""Ball-level task definitions and Chinese prompt template."""
 
 import shlex
-import shutil
-import subprocess
-
-
-def verify_commands(name):
-    return [
-        ["nix", "develop", "-c", "bbdev", "uvm", "--build", f"--ball {name}"],
-        ["nix", "develop", "-c", "bbdev", "uvm", "--run", f"--ball {name}"],
-    ]
 
 
 def render_prompt(name, spec):
-    cmds = "\n".join(f"  - `{shlex.join(c)}`" for c in verify_commands(name))
+    cmds = "\n".join(
+        f"  - `{shlex.join(c)}`"
+        for c in (
+            ["nix", "develop", "-c", "bbdev", "uvm", "--build", f"--ball {name}"],
+            ["nix", "develop", "-c", "bbdev", "uvm", "--run", f"--ball {name}"],
+        )
+    )
     return (
         f"在当前 buckyball 仓库里实现一个独立的 `{name}` Ball（目录 `examples/prefab/units/balls/{name}/`），"
         "包含 `README.md`、`configs`、`arch`、`sims`、`emu`、`stack`、`workloads` 和 `verify`（UVM + casegen）。\n\n"
@@ -25,79 +22,6 @@ def render_prompt(name, spec):
         f"- 只做 Ball 级别，不要修改 `examples/prefab/units/balls/{name}/` 以外的任何文件（不要动 `toy` 或其他目录），也不要执行 git 回退操作。\n"
         "- 不要开 subagent，直接在当前会话完成。\n"
     )
-
-
-def score(repo, name, env):
-    ball_dir = repo / "examples/prefab/units/balls" / name
-    required = (
-        "README.md",
-        "configs",
-        "arch",
-        "sims",
-        "emu",
-        "stack",
-        "workloads",
-        "verify",
-    )
-    has_dirs = all((ball_dir / p).exists() for p in required)
-    build_ok = run_ok = False
-    if has_dirs:
-        cmds = verify_commands(name)
-        try:
-            build_ok = (
-                subprocess.run(
-                    cmds[0],
-                    cwd=repo,
-                    env=env,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.STDOUT,
-                    timeout=600,
-                ).returncode
-                == 0
-            )
-            if build_ok:
-                run_ok = (
-                    subprocess.run(
-                        cmds[1],
-                        cwd=repo,
-                        env=env,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.STDOUT,
-                        timeout=600,
-                    ).returncode
-                    == 0
-                )
-        except subprocess.TimeoutExpired:
-            pass
-    out_dir = ball_dir / "output"
-    has_pb = any(out_dir.glob("sims/**/design.pb"))
-    has_sv = any(out_dir.glob("sims/**/BallDomain/*.sv"))
-    has_so = any(out_dir.glob("casegen/**/lib*_casegen.so"))
-    stages = {
-        "dirs": has_dirs,
-        "design_pb": has_pb,
-        "rtl_sv": has_sv,
-        "casegen_so": has_so,
-        "uvm_build": build_ok,
-        "uvm_run": run_ok,
-    }
-    reward = (
-        0.05 * has_dirs
-        + 0.15 * has_pb
-        + 0.25 * has_sv
-        + 0.15 * has_so
-        + 0.15 * build_ok
-        + 0.25 * run_ok
-    )
-    return round(reward, 4), stages
-
-
-def verify(repo, name, env):
-    return score(repo, name, env)[0] >= 0.999
-
-
-def cleanup(repo, name):
-    shutil.rmtree(repo / "examples/prefab/units/balls" / name, ignore_errors=True)
 
 
 TASKS = [

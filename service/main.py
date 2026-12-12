@@ -12,9 +12,9 @@ def main():
     sft_adapter = models_dir / "Qwen4-35B-A3B-SFT"
     grpo_adapter = models_dir / "Qwen4-35B-A3B-GRPO"
     vllm = Path(sys.executable).with_name("vllm")
-    os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0,1,2,3")
-    os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")
-    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3"
+    os.environ["VLLM_WORKER_MULTIPROC_METHOD"] = "spawn"
+    os.environ["HF_HUB_OFFLINE"] = "1"
     os.execv(
         vllm,
         [

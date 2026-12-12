@@ -6,12 +6,11 @@ repo_root="$(cd "$harbor_dir/.." && pwd)"
 harness_dir="$harbor_dir/harness"
 dsh_dir="$harness_dir/thirdparty/deepseek-harness"
 stage="$repo_root/output/harbor-build"
-image="${HARBOR_SANDBOX_IMAGE:-bloom-dsh-sandbox:latest}"
-remote_host="${BBDEV_SSH_HOST:-wanghui@192.168.99.15}"
-ssh_key="${BBDEV_SSH_KEY:-$HOME/.ssh/gpu03_tunnel}"
-ssh_cmd="ssh -o BatchMode=yes -o GSSAPIAuthentication=no -i $ssh_key"
+image="bloom-dsh-sandbox:latest"
+remote_host="wanghui@192.168.99.15"
+ssh_cmd="ssh -o BatchMode=yes -o GSSAPIAuthentication=no -i $HOME/.ssh/gpu03_tunnel"
 
-export DSH_HOME="${DSH_HOME:-$harness_dir/.dsh}"
+export DSH_HOME="$harness_dir/.dsh"
 export CI=true
 
 echo "[1/4] Syncing Python dependencies (including harbor)..."
@@ -19,7 +18,7 @@ echo "[1/4] Syncing Python dependencies (including harbor)..."
 
 echo "[2/4] Preparing DeepSeek Harness (dsh)..."
 git -C "$repo_root" submodule update --init -- harbor/harness/thirdparty/deepseek-harness
-if [[ ! -f "$dsh_dir/apps/cli/lib/bin.js" || "${DSH_REBUILD:-0}" == "1" ]]; then
+if [[ ! -f "$dsh_dir/apps/cli/lib/bin.js" ]]; then
   (
     cd "$dsh_dir"
     corepack pnpm install --frozen-lockfile

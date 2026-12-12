@@ -2,15 +2,13 @@
 set -uo pipefail
 
 mkdir -p /logs/verifier
-ball="${BLOOM_BALL_NAME:-vec_add_i16}"
+ball="vec_add_i16"
 ball_dir="/workspace/buckyball/examples/prefab/units/balls/$ball"
 
 cleanup_remote() {
-  if [[ -n "${BBDEV_REMOTE:-}" ]]; then
-    curl -s -X POST "${BBDEV_REMOTE%/}/remote/sync" \
-      -H "Content-Type: application/json" \
-      -d "{\"workspace\":\"$(hostname)\",\"clean\":true}" >/dev/null 2>&1 || true
-  fi
+  curl -s -X POST "$BBDEV_REMOTE/remote/sync" \
+    -H "Content-Type: application/json" \
+    -d "{\"workspace\":\"$(hostname)\",\"clean\":true}" >/dev/null
 }
 trap cleanup_remote EXIT
 

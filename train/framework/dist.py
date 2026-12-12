@@ -32,8 +32,6 @@ def setup_worker(rank, gpu_count, port):
 
 
 def launch_workers(worker_fn, gpu_count, extra_args):
-    if torch.cuda.device_count() < gpu_count:
-        raise SystemExit(f"This training run requires {gpu_count} visible CUDA GPUs")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
