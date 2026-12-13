@@ -3,67 +3,20 @@ set -euo pipefail
 
 harbor_dir="$(cd "$(dirname "$0")/../.." && pwd)"
 repo_root="$(cd "$harbor_dir/.." && pwd)"
-harness_dir="$harbor_dir/harness"
-dsh_dir="$harness_dir/thirdparty/deepseek-harness"
 stage="$repo_root/output/harbor-build"
 image="bloom-dsh-sandbox:latest"
 remote_host="wanghui@192.168.99.15"
 ssh_cmd="ssh -o BatchMode=yes -o GSSAPIAuthentication=no -i $HOME/.ssh/gpu03_tunnel"
 
-export DSH_HOME="$harness_dir/.dsh"
-export CI=true
-
-echo "[1/4] Syncing Python dependencies (including harbor)..."
+echo "[1/2] Syncing Python dependencies (including upstream harbor)..."
 (cd "$repo_root" && uv sync)
 
-echo "[2/4] Preparing DeepSeek Harness (dsh)..."
-git -C "$repo_root" submodule update --init -- harbor/harness/thirdparty/deepseek-harness
-if [[ ! -f "$dsh_dir/apps/cli/lib/bin.js" ]]; then
-  (
-    cd "$dsh_dir"
-    corepack pnpm install --frozen-lockfile
-    corepack pnpm run build
-  )
-fi
-
-echo "[3/4] Configuring dsh profiles (web, headless) with session-trace..."
-for profile in web headless; do
-  profile_dir="$DSH_HOME/profiles/$profile"
-  mkdir -p "$profile_dir/node_modules/@bloom"
-  rm -rf "$profile_dir/node_modules/@bloom/dsh-session-trace"
-  ln -s "$harness_dir/packages/session-trace" "$profile_dir/node_modules/@bloom/dsh-session-trace"
-  printf '[]\n' > "$profile_dir/cordis.yml"
-  cp -f "$harness_dir/config.yml" "$profile_dir/cordis.patch.yml"
-  bundle="@deepseek-ai/dsh-headless"
-  [[ "$profile" == "web" ]] && bundle="@deepseek-ai/dsh-web-app"
-  cat > "$profile_dir/package.json" <<EOF
-{
-  "name": "dsh-profile-$profile",
-  "private": true,
-  "dependencies": {
-    "@bloom/dsh-session-trace": "link:$harness_dir/packages/session-trace"
-  },
-  "dsh": {
-    "profile": {
-      "bundles": [
-        "@deepseek-ai/dsh-base",
-        "$bundle",
-        "@bloom/dsh-session-trace"
-      ]
-    }
-  }
-}
-EOF
-done
-
-echo "[4/4] Staging sandbox context and building Docker image $image..."
-mkdir -p "$stage/bin" "$stage/dsh/thirdparty/deepseek-harness" \
-         "$stage/buckyball/bbdev/api/utils" \
+echo "[2/2] Staging Buckyball snapshot and building Docker image $image..."
+mkdir -p "$stage/buckyball/bbdev/api/utils" \
          "$stage/buckyball/examples/prefab/units" \
          "$stage/buckyball/arch/src/main" \
          "$stage/buckyball/verify"
 
-cp -f "$(command -v node)" "$stage/bin/node"
 cp -f "$harbor_dir/environment/nix-shim" "$stage/nix-shim"
 cp -f "$harbor_dir/environment/Dockerfile" "$stage/Dockerfile"
 
@@ -98,18 +51,5 @@ rsync -az --delete --exclude='__pycache__/' -e "$ssh_cmd" \
   "$remote_host:~/Code/buckyball/bbdev/api/utils/" \
   "$stage/buckyball/bbdev/api/utils/"
 
-cp -f "$harness_dir/dsh" "$stage/dsh/dsh"
-cp -f "$harness_dir/config.yml" "$stage/dsh/config.yml"
-rsync -a --delete "$harness_dir/packages/" "$stage/dsh/packages/"
-rsync -a --delete \
-  --exclude='.git/' \
-  --exclude='apps/desktop/' \
-  --exclude='apps/desktop-host/' \
-  --exclude='apps/desktop-publisher/' \
-  --exclude='website/' \
-  --exclude='*.map' \
-  "$dsh_dir/" \
-  "$stage/dsh/thirdparty/deepseek-harness/"
-
 docker build -t "$image" "$stage"
-echo "Harbor + dsh installation complete ($image)."
+echo "Harbor sandbox installation complete ($image)."

@@ -1,6 +1,7 @@
 """Harbor-native rollout collector for train/dataset/ball/tasks.py."""
 
 import argparse
+from datetime import datetime
 import importlib.util
 import json
 import os
@@ -19,15 +20,10 @@ def _load_ball_tasks():
     return module
 
 
-def _first_session_id(trace_path):
-    first_line = trace_path.read_text(encoding="utf-8").splitlines()[0]
-    return json.loads(first_line)["sessionId"]
-
-
 def _run_task(repo_root, mod, name, spec, args, out_dir):
     template_dir = repo_root / "harbor/tasks/ball"
     harbor_bin = Path(sys.executable).with_name("harbor")
-    env = {**os.environ, "PYTHONPATH": str(repo_root / "harbor")}
+    env = {**os.environ, "OPENAI_API_KEY": "bloom-local"}
 
     with tempfile.TemporaryDirectory(prefix=f"bloom-harbor-{name}-") as tmp:
         tmp_path = Path(tmp)
@@ -52,9 +48,17 @@ def _run_task(repo_root, mod, name, spec, args, out_dir):
                 "--path",
                 str(task_dir),
                 "--agent",
-                "dsh_agent:DshAgent",
+                "deepseek-harness",
                 "--model",
-                args.model,
+                f"openai/{args.model}",
+                "--base-url",
+                "http://172.17.0.1:8000/v1",
+                "--ak",
+                "skip_install=true",
+                "--ak",
+                "context_window=131072",
+                "--ak",
+                "max_tokens=8192",
                 "--n-samples",
                 str(args.n_samples),
                 "--n-concurrent",
@@ -68,20 +72,19 @@ def _run_task(repo_root, mod, name, spec, args, out_dir):
 
         out_dir.mkdir(parents=True, exist_ok=True)
         scores_path = out_dir / "scores.jsonl"
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
         for trial_dir in sorted(p for p in jobs_dir.glob("*/*") if p.is_dir()):
             reward = float((trial_dir / "verifier/reward.txt").read_text().strip())
-            for trace in sorted((trial_dir / "agent/traces").glob("*.jsonl")):
-                dst = out_dir / trace.name
-                shutil.copy2(trace, dst)
-                record = {
-                    "group": name,
-                    "ball": name,
-                    "session_id": _first_session_id(dst),
-                    "reward": reward,
-                }
-                with scores_path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-                print(f"[ball/{name}] trace={dst.name} reward={reward:.2f}", flush=True)
+            traj_src = trial_dir / "agent/trajectory.json"
+            sid = json.loads(traj_src.read_text(encoding="utf-8"))["session_id"]
+            dst = out_dir / f"{ts}-{sid}.json"
+            shutil.copy2(traj_src, dst)
+            record = {"group": name, "ball": name, "session_id": sid, "reward": reward}
+            with scores_path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            print(
+                f"[ball/{name}] trajectory={dst.name} reward={reward:.2f}", flush=True
+            )
 
 
 def main():

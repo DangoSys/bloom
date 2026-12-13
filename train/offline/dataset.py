@@ -1,4 +1,4 @@
-"""Parse bloom-session-trace JSONL logs into assistant-only SFT/RL examples."""
+"""Parse Harbor ATIF JSON trajectories and legacy session JSONL logs into assistant-only examples."""
 
 from collections import defaultdict
 import json
@@ -75,6 +75,52 @@ def _parse_session(events):
     return messages, tools
 
 
+def _parse_atif(traj):
+    messages = []
+    for step in traj["steps"]:
+        source = step["source"]
+        if source in ("system", "user"):
+            messages.append({"role": source, "content": step["message"]})
+        elif source == "agent":
+            entry = {"role": "assistant", "content": step.get("message", "")}
+            if reasoning := step.get("reasoning_content"):
+                entry["reasoning_content"] = reasoning
+            if calls := step.get("tool_calls"):
+                entry["tool_calls"] = [
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": c["function_name"],
+                            "arguments": c["arguments"],
+                        },
+                    }
+                    for c in calls
+                ]
+            messages.append(entry)
+            for res in (step.get("observation") or {}).get("results") or []:
+                messages.append({"role": "tool", "content": str(res["content"])})
+    return messages, None
+
+
+def _load_conversations(trace_dir):
+    root = Path(trace_dir)
+    conversations = {}
+    for f in sorted(root.glob("*.json")):
+        traj = json.loads(f.read_text(encoding="utf-8"))
+        conversations[traj["session_id"]] = _parse_atif(traj)
+    sessions = defaultdict(list)
+    for f in sorted(root.glob("*.jsonl")):
+        if f.name == "scores.jsonl":
+            continue
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                sessions[rec["sessionId"]].append(rec["event"])
+    for sid, events in sessions.items():
+        conversations[sid] = _parse_session(events)
+    return conversations
+
+
 def _mask_assistant_only(input_ids, tokenizer):
     im_start, im_end = (
         tokenizer.convert_tokens_to_ids("<|im_start|>"),
@@ -98,20 +144,10 @@ def _mask_assistant_only(input_ids, tokenizer):
 
 
 def build_dataset(trace_path, tokenizer, max_length=16384, weights=None):
-    files = sorted(Path(trace_path).glob("*.jsonl"))
-    sessions = defaultdict(list)
-    for f in files:
-        if f.name == "scores.jsonl":
-            continue
-        for line in f.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                rec = json.loads(line)
-                sessions[rec["sessionId"]].append(rec["event"])
     examples = []
-    for sid, events in sessions.items():
+    for sid, (messages, tools) in _load_conversations(trace_path).items():
         if weights is not None and abs(weights.get(sid, 0.0)) < 1e-6:
             continue
-        messages, tools = _parse_session(events)
         if not any(m["role"] == "assistant" for m in messages):
             continue
         ids = tokenizer.apply_chat_template(

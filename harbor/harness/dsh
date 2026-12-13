@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-root="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-export DSH_HOME="$root/.dsh"
-export BLOOM_API_KEY="bloom-local"
-
-exec node "$root/thirdparty/deepseek-harness/apps/cli/lib/bin.js" "$@"

@@ -2,15 +2,15 @@ version = 1
 revision = 5
 requires-python = ">=3.12, <3.14"
 resolution-markers = [
+    "python_full_version >= '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
+    "python_full_version >= '3.13' and sys_platform == 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
+    "python_full_version >= '3.13' and sys_platform == 'emscripten' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
+    "python_full_version >= '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'))",
     "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
     "sys_platform == 'win32' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
     "sys_platform == 'emscripten' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
     "(platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train')",
-    "python_full_version >= '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
     "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
-    "python_full_version >= '3.13' and sys_platform == 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
-    "python_full_version >= '3.13' and sys_platform == 'emscripten' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
-    "python_full_version >= '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'))",
     "python_full_version < '3.13' and sys_platform == 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
     "python_full_version < '3.13' and sys_platform == 'emscripten' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
     "python_full_version < '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'))",
@@ -317,7 +317,7 @@ train = [
 requires-dist = [
     { name = "datasets" },
     { name = "deepspeed", specifier = ">=0.20.0" },
-    { name = "harbor" },
+    { name = "harbor", git = "https://github.com/harbor-framework/harbor.git?rev=956fcb575dcc0cc21810c18445f68f38a4efb22a" },
     { name = "huggingface-hub" },
     { name = "tiktoken" },
     { name = "torch", marker = "platform_machine != 'x86_64' or sys_platform != 'linux'", specifier = ">=2.8" },
@@ -698,10 +698,10 @@ version = "5.0.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
-    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version >= '3.13' and sys_platform == 'win32'",
     "python_full_version >= '3.13' and sys_platform == 'emscripten'",
     "python_full_version >= '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'))",
+    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'))",
@@ -1300,7 +1300,7 @@ wheels = [
 [[package]]
 name = "harbor"
 version = "0.28.0"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/harbor-framework/harbor.git?rev=956fcb575dcc0cc21810c18445f68f38a4efb22a#956fcb575dcc0cc21810c18445f68f38a4efb22a" }
 dependencies = [
     { name = "certifi" },
     { name = "cryptography" },
@@ -1329,14 +1329,10 @@ dependencies = [
     { name = "uvicorn" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/20/6b/9b4e39e6766600e2c78a4b2111944b8de05b5c382e382fef3eefaa1c5318/harbor-0.28.0.tar.gz", hash = "sha256:b596ad18d4ee5cad66e75a7c59f9595ba313faeed3dd0b5581d6cbcf48fcddc5", size = 2629901, upload-time = "2026-12-03T22:09:07.104Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6a/fe/ceb7f9df8b3a1594585f5dd0c8dd5ae783a58993c5df4947cc491b1aa5f4/harbor-0.28.0-py3-none-any.whl", hash = "sha256:5b31e27e83a6cb793b3c38bd30f5e159bc9abc3c547e96fe7d65b66fa2432512", size = 2885230, upload-time = "2026-12-03T22:09:05.417Z" },
-]
 
 [[package]]
 name = "harbor-framework-client"
-version = "0.3.0"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
@@ -1344,9 +1340,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/66/75/9596f4dcd598c31c1e5dff8f3773b21610d12e9530cc40d577f81b3bac8f/harbor_framework_client-0.3.0.tar.gz", hash = "sha256:da4effeb230943d26725d735afeb8c83c0fdf78ea458f3031f0bb56c3277dff0", size = 258772, upload-time = "2026-11-21T01:24:22.095Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5a/6f/614da6d666cedccdb781601b66a2e6c2e17c1b21fe6cdd2eb54d18e8fbff/harbor_framework_client-0.10.0.tar.gz", hash = "sha256:374118e81a3b441060e665d9bb1210adc90d117689e7b33bac51896ef9c26bb0", size = 310707, upload-time = "2026-12-08T21:05:23.49Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cf/be/9f1ccfd2451f3fc192b991aa0e2e08f69103b5ce5ca82318703528baef16/harbor_framework_client-0.3.0-py3-none-any.whl", hash = "sha256:c04e2b384edde07b6aba481103c02bbe138845b2a4be49dd4ad1b8fbcb4659cb", size = 396151, upload-time = "2026-11-21T01:24:20.5Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/46/3d3e7f83e7280ceecc3fa48e60ac4ea124a5d3ad10162352d09bbdcf40bf/harbor_framework_client-0.10.0-py3-none-any.whl", hash = "sha256:ff5fa2322ac8ba8daa8e1abcaad1cc1ae41778b36edc80cc30a350447794b8b2", size = 520624, upload-time = "2026-12-08T21:05:21.288Z" },
 ]
 
 [package.optional-dependencies]
@@ -1500,10 +1496,10 @@ version = "0.36.2"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
-    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version >= '3.13' and sys_platform == 'win32'",
     "python_full_version >= '3.13' and sys_platform == 'emscripten'",
     "python_full_version >= '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'))",
+    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'))",
@@ -3943,10 +3939,10 @@ version = "0.22.2"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
-    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version >= '3.13' and sys_platform == 'win32'",
     "python_full_version >= '3.13' and sys_platform == 'emscripten'",
     "python_full_version >= '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'))",
+    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'))",
@@ -4029,12 +4025,12 @@ name = "torch"
 version = "2.9.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "sys_platform == 'win32' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
-    "sys_platform == 'emscripten' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
-    "(platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train')",
     "python_full_version >= '3.13' and sys_platform == 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
     "python_full_version >= '3.13' and sys_platform == 'emscripten' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
     "python_full_version >= '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'))",
+    "sys_platform == 'win32' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
+    "sys_platform == 'emscripten' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
+    "(platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train')",
     "python_full_version < '3.13' and sys_platform == 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
     "python_full_version < '3.13' and sys_platform == 'emscripten' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
     "python_full_version < '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'))",
@@ -4071,8 +4067,8 @@ name = "torch"
 version = "2.9.0+cu128"
 source = { registry = "https://download.pytorch.org/whl/cu128" }
 resolution-markers = [
-    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
     "python_full_version >= '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-5-bloom-serve' and extra == 'group-5-bloom-train'",
     "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
     "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-5-bloom-serve' and extra != 'group-5-bloom-train'",
 ]
@@ -4173,10 +4169,10 @@ version = "4.57.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
-    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version >= '3.13' and sys_platform == 'win32'",
     "python_full_version >= '3.13' and sys_platform == 'emscripten'",
     "python_full_version >= '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'))",
+    "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'",
     "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and ((platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'))",

@@ -1,3 +1,0 @@
-[submodule "console/thirdparty/deepseek-harness"]
-	path = harbor/harness/thirdparty/deepseek-harness
-	url = https://github.com/deepseek-ai/deepseek-harness.git
