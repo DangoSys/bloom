@@ -1,36 +1,65 @@
-"""Serve Qwen4-35B-A3B with the SFT LoRA adapter through vLLM."""
+"""Serve a local Qwen4 checkpoint with explicitly selected LoRA adapters."""
 
+import argparse
 import json
 import os
+import shlex
 from pathlib import Path
-import sys
 
 
 def main():
-    models_dir = Path(__file__).resolve().parents[1] / "models"
-    base_model = models_dir / "Qwen4-35B-A3B"
-    sft_adapter = models_dir / "Qwen4-35B-A3B-SFT"
-    grpo_adapter = models_dir / "Qwen4-35B-A3B-GRPO"
-    vllm = Path(sys.executable).with_name("vllm")
-    os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3"
-    os.environ["VLLM_WORKER_MULTIPROC_METHOD"] = "spawn"
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    os.execv(
-        vllm,
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model-dir", required=True, help="Local base model directory")
+    parser.add_argument(
+        "--adapter-dir",
+        action="append",
+        default=[],
+        help="LoRA directory, repeat for each adapter",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print the vLLM command without starting the server",
+    )
+    args = parser.parse_args()
+    if not args.model_dir.strip() or any(not path.strip() for path in args.adapter_dir):
+        parser.error("Model and adapter paths must be nonempty")
+    base_model = Path(args.model_dir).resolve(strict=True)
+    adapters = [Path(path).resolve(strict=True) for path in args.adapter_dir]
+    if len({path.name for path in [base_model, *adapters]}) != len(adapters) + 1:
+        parser.error("Each served model must have a distinct directory name")
+
+    environment = Path(__file__).resolve().parent / ".venv"
+    vllm = environment / "bin/vllm"
+    command = [
+        str(vllm),
+        "serve",
+        str(base_model),
+        "--served-model-name",
+        base_model.name,
+    ]
+    if adapters:
+        for adapter in adapters:
+            config = json.loads(
+                (adapter / "adapter_config.json").read_text(encoding="utf-8")
+            )
+            if Path(config["base_model_name_or_path"]).name != base_model.name:
+                parser.error(
+                    f"Adapter {adapter} was trained against a different base model"
+                )
+        command.extend(
+            [
+                "--enable-lora",
+                "--max-lora-rank",
+                "64",
+                "--max-loras",
+                str(len(adapters)),
+                "--lora-modules",
+                *(f"{path.name}={path}" for path in adapters),
+            ]
+        )
+    command.extend(
         [
-            str(vllm),
-            "serve",
-            str(base_model),
-            "--served-model-name",
-            "Qwen4-35B-A3B",
-            "--enable-lora",
-            "--max-lora-rank",
-            "64",
-            "--max-loras",
-            "2",
-            "--lora-modules",
-            f"Qwen4-35B-A3B-SFT={sft_adapter}",
-            f"Qwen4-35B-A3B-GRPO={grpo_adapter}",
             "--host",
             "0.0.0.0",
             "--port",
@@ -62,8 +91,22 @@ def main():
             "qwen4",
             "--compilation-config",
             json.dumps({"cudagraph_mode": "FULL_DECODE_ONLY"}),
-        ],
+        ]
     )
+    if args.dry_run:
+        print(shlex.join(command))
+        return
+
+    os.environ["PATH"] = f"{vllm.parent}{os.pathsep}{os.environ['PATH']}"
+    os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3"
+    os.environ["VLLM_WORKER_MULTIPROC_METHOD"] = "spawn"
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    compat = environment / "usr/local/cuda-13.0/compat"
+    if compat.is_dir():
+        os.environ["LD_LIBRARY_PATH"] = os.pathsep.join(
+            filter(None, (str(compat), os.environ.get("LD_LIBRARY_PATH")))
+        )
+    os.execv(vllm, command)
 
 
 if __name__ == "__main__":

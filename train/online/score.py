@@ -1,19 +1,31 @@
-"""Compute GRPO group-relative advantages from verified rollout scores."""
+"""Compute group-relative advantages from a batch of rollout scores."""
 
-from collections import defaultdict
 import json
 import math
+from collections import defaultdict
 from pathlib import Path
 
 
 def load_advantages(rollouts_dir):
     groups = defaultdict(list)
-    for line in (
-        (Path(rollouts_dir) / "scores.jsonl").read_text(encoding="utf-8").splitlines()
-    ):
-        if line.strip():
+    seen = set()
+    path = Path(rollouts_dir) / "scores.jsonl"
+    with path.open(encoding="utf-8") as scores:
+        for lineno, line in enumerate(scores, 1):
             rec = json.loads(line)
-            groups[rec["group"]].append((rec["session_id"], float(rec["reward"])))
+            group, sid = rec["group"], rec["session_id"]
+            if not group.strip() or not sid.strip():
+                raise ValueError(f"{path}:{lineno}: Empty group or session ID")
+            if sid in seen:
+                raise ValueError(f"{path}:{lineno}: Duplicate session ID {sid!r}")
+            reward = rec["reward"]
+            if type(reward) not in (int, float) or not 0 <= reward <= 1:
+                raise ValueError(f"{path}:{lineno}: Invalid reward {reward!r}")
+            seen.add(sid)
+            groups[group].append((sid, reward))
+    if not groups:
+        raise ValueError(f"No scores in {path}")
+
     advantages = {}
     for items in groups.values():
         mean = sum(r for _, r in items) / len(items)

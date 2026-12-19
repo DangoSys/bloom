@@ -1,14 +1,9 @@
 """Run 8-GPU online multi-turn agent GRPO (FSDP2 + LoRA) from a worker process."""
 
-from pathlib import Path
-import sys
-
 import torch
 from transformers import DataCollatorForSeq2Seq, Trainer, TrainingArguments
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dataset import build_dataset
-from framework.dist import fsdp2_config, load_qwen4_lora, save_lora, setup_worker
+from train.framework import dist
 
 
 class GRPOCollator:
@@ -30,8 +25,9 @@ class AgentGRPOTrainer(Trainer):
     def compute_loss(
         self, model, inputs, return_outputs=False, num_items_in_batch=None
     ):
-        adv = inputs["advantage"][0]
-        shift_y = inputs["labels"][0, 1:]
+        (adv,) = inputs["advantage"]
+        (labels,) = inputs["labels"]
+        shift_y = labels[1:]
         pos = (shift_y != -100).nonzero(as_tuple=True)[0]
         logits = (
             model(
@@ -42,22 +38,23 @@ class AgentGRPOTrainer(Trainer):
             .logits[0]
             .float()
         )
-        logp = -torch.nn.functional.cross_entropy(
-            logits, shift_y[pos], reduction="none"
-        )
-        ratio = torch.exp(logp - logp.detach())
+        # ATIF contains no sampling log probabilities. The policy gradient
+        # uses the group advantage as a fixed weight on each target token.
         loss = (
-            -(ratio * adv).sum()
-            * self.accelerator.num_processes
-            / (num_items_in_batch if num_items_in_batch is not None else pos.numel())
+            torch.nn.functional.cross_entropy(logits, shift_y[pos], reduction="sum")
+            * adv
+        )
+        loss = (
+            loss * self.accelerator.num_processes / num_items_in_batch
+            if num_items_in_batch is not None
+            else loss / pos.numel()
         )
         return (loss, None) if return_outputs else loss
 
 
-def train_worker(rank, gpu_count, port, model_path, rollouts_dir, output_dir):
-    setup_worker(rank, gpu_count, port)
-    model, tokenizer = load_qwen4_lora(model_path)
-    dataset = build_dataset(rollouts_dir, tokenizer, max_length=16384)
+def train_worker(rank, gpu_count, port, model_path, dataset, output_dir):
+    dist.setup_worker(rank, gpu_count, port)
+    model, tokenizer = dist.load_qwen4_lora(model_path)
     args = TrainingArguments(
         output_dir=output_dir,
         num_train_epochs=1.0,
@@ -72,7 +69,7 @@ def train_worker(rank, gpu_count, port, model_path, rollouts_dir, output_dir):
         report_to="none",
         remove_unused_columns=False,
         fsdp=True,
-        fsdp_config=fsdp2_config(),
+        fsdp_config=dist.fsdp2_config(),
     )
     trainer = AgentGRPOTrainer(
         model=model,
@@ -82,4 +79,4 @@ def train_worker(rank, gpu_count, port, model_path, rollouts_dir, output_dir):
         processing_class=tokenizer,
     )
     trainer.train()
-    save_lora(trainer.model, tokenizer, output_dir, rank)
+    dist.save_lora(trainer.model, tokenizer, output_dir, rank)

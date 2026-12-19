@@ -1,21 +1,17 @@
 """Run 8-GPU offline trajectory SFT (FSDP2 + LoRA) from a worker process."""
 
-from pathlib import Path
-import sys
-
 import torch
 from transformers import DataCollatorForSeq2Seq, Trainer, TrainingArguments
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dataset import build_dataset
-from framework.dist import fsdp2_config, load_qwen4_lora, save_lora, setup_worker
+from train.framework import dist
 
 
 class MaskedTrainer(Trainer):
     def compute_loss(
         self, model, inputs, return_outputs=False, num_items_in_batch=None
     ):
-        shift_y = inputs["labels"][0, 1:]
+        (labels,) = inputs["labels"]
+        shift_y = labels[1:]
         pos = (shift_y != -100).nonzero(as_tuple=True)[0]
         logits = (
             model(
@@ -33,10 +29,9 @@ class MaskedTrainer(Trainer):
         return (loss, None) if return_outputs else loss
 
 
-def train_worker(rank, gpu_count, port, model_path, trace_path, output_dir):
-    setup_worker(rank, gpu_count, port)
-    model, tokenizer = load_qwen4_lora(model_path)
-    dataset = build_dataset(trace_path, tokenizer, max_length=16384)
+def train_worker(rank, gpu_count, port, model_path, dataset, output_dir):
+    dist.setup_worker(rank, gpu_count, port)
+    model, tokenizer = dist.load_qwen4_lora(model_path)
     args = TrainingArguments(
         output_dir=output_dir,
         num_train_epochs=3.0,
@@ -52,7 +47,7 @@ def train_worker(rank, gpu_count, port, model_path, trace_path, output_dir):
         report_to="none",
         remove_unused_columns=False,
         fsdp=True,
-        fsdp_config=fsdp2_config(),
+        fsdp_config=dist.fsdp2_config(),
     )
     collator = DataCollatorForSeq2Seq(
         tokenizer=tokenizer, padding=True, label_pad_token_id=-100
@@ -65,4 +60,4 @@ def train_worker(rank, gpu_count, port, model_path, trace_path, output_dir):
         processing_class=tokenizer,
     )
     trainer.train()
-    save_lora(trainer.model, tokenizer, output_dir, rank)
+    dist.save_lora(trainer.model, tokenizer, output_dir, rank)

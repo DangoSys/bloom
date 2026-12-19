@@ -1,27 +1,30 @@
 """Ball-level task definitions and Chinese prompt template."""
 
-import shlex
+import shutil
+from pathlib import Path
 
 
-def render_prompt(name, spec):
-    cmds = "\n".join(
-        f"  - `{shlex.join(c)}`"
-        for c in (
-            ["nix", "develop", "-c", "bbdev", "uvm", "--build", f"--ball {name}"],
-            ["nix", "develop", "-c", "bbdev", "uvm", "--run", f"--ball {name}"],
-        )
-    )
-    return (
+def write_task(task_dir, name, spec):
+    """Keep the prompt and verifier pointed at the same Ball."""
+    template = Path(__file__).resolve().parent
+    (task_dir / "tests").mkdir(parents=True)
+    shutil.copyfile(template / "task.toml", task_dir / "task.toml")
+    shutil.copy2(template / "tests/test.sh", task_dir / "tests/test.sh")
+    (task_dir / "tests/ball.txt").write_text(name + "\n", encoding="utf-8")
+    prompt = (
         f"在当前 buckyball 仓库里实现一个独立的 `{name}` Ball（目录 `examples/prefab/units/balls/{name}/`），"
         "包含 `README.md`、`configs`、`arch`、`sims`、`emu`、`stack`、`workloads` 和 `verify`（UVM + casegen）。\n\n"
         f"任务说明：{spec}\n\n"
-        f"验收命令（必须全部通过）：\n{cmds}\n\n"
+        "验收命令（必须全部通过）：\n"
+        f"  - `nix develop -c bbdev uvm --build '--ball {name}'`\n"
+        f"  - `nix develop -c bbdev uvm --run '--ball {name}'`\n\n"
         "要求：\n"
         "- 自主敲定命令编码与数据布局并直接完成实现与验证，不要停下来提问或等待确认。\n"
         "- 只需要跑通基础功能验证即可，不需要做覆盖率（coverage）收集/收敛或 PPA 综合。\n"
         f"- 只做 Ball 级别，不要修改 `examples/prefab/units/balls/{name}/` 以外的任何文件（不要动 `toy` 或其他目录），也不要执行 git 回退操作。\n"
         "- 不要开 subagent，直接在当前会话完成。\n"
     )
+    (task_dir / "instruction.md").write_text(prompt, encoding="utf-8")
 
 
 TASKS = [

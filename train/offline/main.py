@@ -1,20 +1,25 @@
 """Run 8-GPU offline trajectory SFT on collected Ball traces."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from framework.dist import launch_workers
-from trainer import train_worker
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from train.framework import dist
+from train.offline import dataset, trainer
 
 
 def main():
-    repo = Path(__file__).resolve().parents[2]
-    model_path = (repo / "models/Qwen4-35B-A3B").resolve(strict=True)
-    trace_path = (repo / "train/dataset/ball/output").resolve(strict=True)
-    output_dir = repo / "models/Qwen4-35B-A3B-SFT"
-    launch_workers(train_worker, 8, (str(model_path), str(trace_path), str(output_dir)))
-    print(f"Training complete. Model saved to {output_dir}.")
+    args = dist.parse_training_args(__doc__)
+    examples = dataset.build_dataset(args.data_dir, args.model_dir)
+    print(f"Encoded {len(examples)} training examples from {args.data_dir}.")
+    if args.check_data:
+        return
+    dist.launch_workers(
+        trainer.train_worker, 8, (args.model_dir, examples, args.output_dir)
+    )
+    print(f"Training complete. Adapter saved to {args.output_dir}.")
 
 
 if __name__ == "__main__":

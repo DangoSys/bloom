@@ -15,12 +15,6 @@ dependencies = [
 
 [tool.uv]
 default-groups = ["train", "dev"]
-conflicts = [
-    [
-        { group = "train" },
-        { group = "serve" },
-    ],
-]
 
 [tool.uv.sources]
 harbor = { git = "https://github.com/harbor-framework/harbor.git", rev = "956fcb575dcc0cc21810c18445f68f38a4efb22a" }
@@ -36,9 +30,6 @@ train = [
     "flash-linear-attention>=0.6.1",
     "peft>=0.22.0",
     "transformers>=5.26.0",
-]
-serve = [
-    "vllm==0.11.1",
 ]
 dev = [
     "pre-commit>=4.6.2",

@@ -11,7 +11,7 @@ timeout_sec = 1800.0
 timeout_sec = 900.0
 
 [environment]
-docker_image = "bloom-dsh-sandbox:latest"
+docker_image = "bloom-dsh-sandbox:local"
 workdir = "/workspace/buckyball"
 cpus = 4
 memory_mb = 8192

@@ -1,8 +1,5 @@
 .aws
 .venv
-/models/Qwen3-8B/
-/models/Qwen3-8B-GRPO/
-/models/Qwen3-8B-SFT/
 /models/Qwen4-35B-A3B/
 /models/Qwen4-35B-A3B-GRPO/
 /models/Qwen4-35B-A3B-SFT/

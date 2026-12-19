@@ -1,23 +1,16 @@
-"""Parse Harbor ATIF JSON trajectories and legacy session JSONL logs into assistant-only examples."""
+"""Parse DSH session JSONL and Harbor ATIF trajectories into assistant-only examples."""
 
-from collections import defaultdict
 import json
+from collections import defaultdict
 from pathlib import Path
 
-from datasets import Dataset
+import datasets
+from transformers import AutoTokenizer
+from transformers.dynamic_module_utils import get_class_from_dynamic_module
 
 
 def _text(blocks):
     return "".join(b["text"] for b in blocks if b.get("type") == "text")
-
-
-def _parse_args(raw):
-    if not isinstance(raw, str):
-        return raw
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        return raw
 
 
 def _parse_session(events):
@@ -55,9 +48,10 @@ def _parse_session(events):
             if calls := [
                 {
                     "type": "function",
+                    "id": b["id"],
                     "function": {
                         "name": b["name"],
-                        "arguments": _parse_args(b.get("arguments", "{}")),
+                        "arguments": json.loads(b["arguments"]),
                     },
                 }
                 for b in blocks
@@ -69,7 +63,8 @@ def _parse_session(events):
             messages.append(
                 {
                     "role": "tool",
-                    "content": _text((data.get("message") or {}).get("content") or []),
+                    "tool_call_id": data["message"]["toolCallId"],
+                    "content": _text(data["message"]["content"]),
                 }
             )
     return messages, tools
@@ -89,6 +84,7 @@ def _parse_atif(traj):
                 entry["tool_calls"] = [
                     {
                         "type": "function",
+                        "id": c["tool_call_id"],
                         "function": {
                             "name": c["function_name"],
                             "arguments": c["arguments"],
@@ -98,74 +94,83 @@ def _parse_atif(traj):
                 ]
             messages.append(entry)
             for res in (step.get("observation") or {}).get("results") or []:
-                messages.append({"role": "tool", "content": str(res["content"])})
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": res["source_call_id"],
+                        "content": res["content"],
+                    }
+                )
     return messages, None
 
 
-def _load_conversations(trace_dir):
-    root = Path(trace_dir)
+def load_conversations(trace_dir):
+    """Read all ATIF files and session event streams in one dataset directory."""
     conversations = {}
-    for f in sorted(root.glob("*.json")):
-        traj = json.loads(f.read_text(encoding="utf-8"))
-        conversations[traj["session_id"]] = _parse_atif(traj)
     sessions = defaultdict(list)
-    for f in sorted(root.glob("*.jsonl")):
-        if f.name == "scores.jsonl":
-            continue
-        for line in f.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                rec = json.loads(line)
-                sessions[rec["sessionId"]].append(rec["event"])
+    for path in sorted(Path(trace_dir).iterdir()):
+        if path.suffix == ".json":
+            traj = json.loads(path.read_text(encoding="utf-8"))
+            sid = traj["session_id"]
+            if sid in conversations:
+                raise ValueError(f"Duplicate session ID {sid!r} in {path}")
+            conversations[sid] = _parse_atif(traj)
+        elif path.suffix == ".jsonl" and path.name != "scores.jsonl":
+            with path.open(encoding="utf-8") as stream:
+                for line in stream:
+                    rec = json.loads(line)
+                    sessions[rec["sessionId"]].append(rec["event"])
     for sid, events in sessions.items():
+        if sid in conversations:
+            raise ValueError(f"Duplicate session ID {sid!r} in {trace_dir}")
         conversations[sid] = _parse_session(events)
+    if not conversations:
+        raise ValueError(f"No trajectories in {trace_dir}")
     return conversations
 
 
-def _mask_assistant_only(input_ids, tokenizer):
-    im_start, im_end = (
-        tokenizer.convert_tokens_to_ids("<|im_start|>"),
-        tokenizer.convert_tokens_to_ids("<|im_end|>"),
-    )
-    header = [im_start] + tokenizer.encode("assistant", add_special_tokens=False)
-    nl = tokenizer.encode("\n", add_special_tokens=False)
-    hlen, nlen, n = len(header), len(nl), len(input_ids)
-    labels, i = [-100] * n, 0
-    while i <= n - hlen:
-        if input_ids[i : i + hlen] == header:
-            i += hlen + (nlen if input_ids[i + hlen : i + hlen + nlen] == nl else 0)
-            while i < n:
-                labels[i] = input_ids[i]
-                i += 1
-                if labels[i - 1] == im_end:
-                    break
-        else:
-            i += 1
-    return labels
-
-
-def build_dataset(trace_path, tokenizer, max_length=16384, weights=None):
-    examples = []
-    for sid, (messages, tools) in _load_conversations(trace_path).items():
-        if weights is not None and abs(weights.get(sid, 0.0)) < 1e-6:
-            continue
-        if not any(m["role"] == "assistant" for m in messages):
-            continue
-        ids = tokenizer.apply_chat_template(
-            messages, tools=tools, tokenize=True, add_generation_prompt=False
+def build_dataset(trace_dir, model_dir, weights=None, max_length=16384):
+    """Encode complete sessions using the checkpoint's own assistant masks."""
+    if max_length < 2:
+        raise ValueError("Each chunk needs at least one context and one target token")
+    conversations = load_conversations(trace_dir)
+    if weights is not None and weights.keys() != conversations.keys():
+        raise ValueError(
+            f"Missing scores for {sorted(conversations.keys() - weights.keys())}, "
+            f"missing trajectories for {sorted(weights.keys() - conversations.keys())}"
         )
-        ids = ids if isinstance(ids, list) else ids["input_ids"]
-        labels = _mask_assistant_only(ids, tokenizer)
-        for s in range(0, len(ids), max_length):
-            c_ids, c_lbl = ids[s : s + max_length], labels[s : s + max_length]
-            if any(t != -100 for t in c_lbl):
+
+    tokenizer = AutoTokenizer.from_pretrained(
+        model_dir, trust_remote_code=True, local_files_only=True
+    )
+    encoder_cls = get_class_from_dynamic_module(
+        "encoding_qwen4.Qwen4ChatEncoder", model_dir, local_files_only=True
+    )
+    encoder = encoder_cls(tokenizer)
+    examples = []
+    for sid, (messages, tools) in conversations.items():
+        if not any(m["role"] == "assistant" for m in messages):
+            raise ValueError(f"No assistant turns in session {sid!r}")
+        if weights is not None and weights[sid] == 0:
+            continue
+        ids, labels = encoder.render_tokens_and_labels(messages, tools=tools)
+        # Causal loss predicts token i from i-1. Carry one context token across
+        # each boundary so every assistant target is predicted exactly once.
+        for start in range(0, len(ids) - 1, max_length - 1):
+            end = start + max_length
+            targets = labels[start + 1 : end]
+            if any(token != -100 for token in targets):
+                chunk = ids[start:end]
                 row = {
-                    "input_ids": c_ids,
-                    "attention_mask": [1] * len(c_ids),
-                    "labels": c_lbl,
+                    "input_ids": chunk,
+                    "attention_mask": [1] * len(chunk),
+                    "labels": [-100] + targets,
                 }
                 if weights is not None:
-                    row["advantage"] = float(weights[sid])
+                    row["advantage"] = weights[sid]
                 examples.append(row)
     if not examples:
-        raise ValueError(f"No trainable assistant turns found in {trace_path}")
-    return Dataset.from_list(examples)
+        raise ValueError(
+            f"No trainable targets in {trace_dir}. Check group reward variation."
+        )
+    return datasets.Dataset.from_list(examples)
