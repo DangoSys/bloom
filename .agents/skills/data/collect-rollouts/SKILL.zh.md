@@ -1,9 +1,9 @@
 # 采集带奖励的轨迹
 
-从仓库根目录采集当前模型的下一批轨迹。只跑首个任务时追加 `--start 0 --count 1`。
+必须用 `--task` 指定相对仓库根目录的任务路径。批量任务可用 `--task harbor/tasks/ball/matmul`，默认只跑这一题，可用 `--count` 指定连续任务数量。
 
 ```bash
-uv run python harbor/collect.py
+uv run python harbor/collect.py --task harbor/tasks/ball
 ```
 
 1. 用 `$vllm` 确认 Berth 已加载当前 `service/models/bloom`，且沙箱可以访问该服务。

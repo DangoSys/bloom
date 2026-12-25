@@ -5,10 +5,10 @@ description: Prepare or diagnose Bloom Ball tasks, Harbor bloom-dsh sampling, sa
 
 # Collect scored trajectories
 
-Collect the next batch from the repository root. Append `--start 0 --count 1` to run only the first task.
+Specify a repository-relative task directory. For generated tasks, use `--task harbor/tasks/ball/matmul` and optionally `--count` for consecutive catalog entries.
 
 ```bash
-uv run python harbor/collect.py
+uv run python harbor/collect.py --task harbor/tasks/ball
 ```
 
 1. Use `$vllm` to verify that Berth serves the current `service/models/bloom` and is reachable from the sandbox.

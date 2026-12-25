@@ -68,7 +68,7 @@ bbdev start --server --port 5300
 
 ```bash
 ./harbor/install.sh /path/to/buckyball
-uv run python harbor/collect.py
+uv run python harbor/collect.py --task harbor/tasks/ball
 ```
 
 Harbor saves trajectories and `scores.jsonl` under `output/rollouts/round-01/`. See [Harbor](harbor/README.md) for the standalone trial.

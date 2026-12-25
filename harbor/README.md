@@ -20,10 +20,19 @@ Start `bbdev start --server --port 5300` on the EDA server.
 ```
 
 After SFT, [start Berth](../README.md#how-to-deploy-custom-model) with the updated `service/models/bloom/` checkpoint.
-Run from the repository root. Use `--start 0 --count 1` to run only the first task.
+Pass a task directory relative to the repository root. `--task` is required.
+The standalone directory runs `vec_add_i16`.
 
 ```bash
-uv run python harbor/collect.py
+uv run python harbor/collect.py --task harbor/tasks/ball
+```
+
+For a generated task, append its catalog name to `harbor/tasks/ball/`.
+By default only that task runs. This example runs `matmul` and then `matmul_u8`
+in [catalog order](tasks/ball/catalog.py).
+
+```bash
+uv run python harbor/collect.py --task harbor/tasks/ball/matmul --count 2
 ```
 
 The active model determines the numbered batch in `output/rollouts/`.

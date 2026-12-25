@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -84,17 +85,66 @@ def collect_job(job_dir, name, args, batch_dir, session_ids):
             scores.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def select_tasks(task, count):
+    """Select a standalone Ball directory or a range of generated Ball tasks."""
+    if task.is_absolute() or ".." in task.parts or not task.parts:
+        raise ValueError("--task must be a relative path within the repository")
+    if count < 1:
+        raise ValueError("--count must be positive")
+
+    # Catalog tasks are generated in order when the batch is staged.
+    base = Path("harbor/tasks/ball")
+    for start, (name, _) in enumerate(catalog.TASKS):
+        if task == base / name:
+            if start + count > len(catalog.TASKS):
+                raise ValueError("--count exceeds the remaining catalog tasks")
+            return catalog.TASKS[start : start + count]
+
+    directory = (paths.ROOT / task).resolve()
+    if not directory.is_relative_to(paths.ROOT) or not directory.is_dir():
+        raise ValueError(f"Unknown task directory: {task}")
+    if count != 1:
+        raise ValueError("A standalone task directory selects exactly one task")
+    for filename in ("task.toml", "instruction.md", "tests/test.sh", "tests/ball.txt"):
+        if not (directory / filename).is_file():
+            raise ValueError(f"Missing task file: {task / filename}")
+    name = (directory / "tests/ball.txt").read_text(encoding="utf-8").strip()
+    if not re.fullmatch("[a-z][a-z0-9_]*", name):
+        raise ValueError(f"Invalid Ball name in {task / 'tests/ball.txt'}")
+    return [(name, directory)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--start", type=int, default=0)
-    parser.add_argument("--count", type=int)
-    parser.add_argument("--n-samples", type=int, default=4)
-    parser.add_argument("--n-concurrent", type=int, default=4)
+    parser.add_argument(
+        "--task",
+        required=True,
+        type=Path,
+        help="Repository-relative task directory, e.g. harbor/tasks/ball/matmul",
+    )
+    parser.add_argument(
+        "--count",
+        type=int,
+        default=1,
+        help="Number of consecutive catalog tasks (default: 1)",
+    )
+    parser.add_argument(
+        "--n-samples",
+        type=int,
+        default=4,
+        help="Independent attempts per task (default: 4)",
+    )
+    parser.add_argument(
+        "--n-concurrent",
+        type=int,
+        default=4,
+        help="Maximum simultaneous attempts per task (default: 4)",
+    )
     args = parser.parse_args()
-    task_count = len(catalog.TASKS)
-    end = task_count if args.count is None else args.start + args.count
-    if not 0 <= args.start < end <= task_count:
-        parser.error(f"Select a nonempty range within the {task_count} tasks")
+    try:
+        tasks = select_tasks(args.task, args.count)
+    except ValueError as error:
+        parser.error(str(error))
     if min(args.n_samples, args.n_concurrent) < 1:
         parser.error("--n-samples and --n-concurrent must be positive")
     _, output_dir = paths.next_round()
@@ -119,9 +169,12 @@ def main():
         batch_dir = Path(tmp) / "batch"
         batch_dir.mkdir()
         session_ids = set()
-        for name, spec in catalog.TASKS[args.start : end]:
-            task_dir = Path(tmp) / name
-            catalog.write_task(task_dir, name, spec)
+        for name, spec in tasks:
+            if isinstance(spec, Path):
+                task_dir = spec
+            else:
+                task_dir = Path(tmp) / name
+                catalog.write_task(task_dir, name, spec)
             group = f"{name}-{uuid4().hex}"
             cmd = [
                 str(Path(sys.executable).with_name("harbor")),
