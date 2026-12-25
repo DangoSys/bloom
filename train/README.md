@@ -6,16 +6,6 @@ This directory contains post-training code for language models, organized into t
 
 ## Quick Start
 
-1. Download the base model weights:
-
-```bash
-cd train/framework
-uv run python download_qwen4_35b_a3b.py
-```
-
-2. Run online full-parameter GRPO on eight GPUs:
-
-```bash
-cd train/online
-python main.py
-```
+Follow the [training and publication workflow](../README.md#train).
+Each stage accepts a complete local model and writes a merged checkpoint.
+Use `--check-data` in place of `--output-dir PATH` for an encoding-only check.

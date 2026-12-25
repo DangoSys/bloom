@@ -4,7 +4,7 @@
 
 ```bash
 uv run --no-sync python harbor/collect.py --start 0 --count 1 \
-  --model Qwen4-35B-A3B-SFT --n-samples 4 --n-concurrent 4 \
+  --model bloom --n-samples 4 --n-concurrent 4 \
   --output-dir output/rollouts/round-01 --dry-run
 ```
 

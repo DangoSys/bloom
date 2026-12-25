@@ -9,7 +9,7 @@ Select the policy that produced the rollouts and the matching batch directory. C
 
 ```bash
 uv run python -m train.online.main \
-  --model-dir models/Qwen4-35B-A3B-SFT \
+  --model-dir models/rounds/sft/bloom \
   --data-dir output/rollouts/round-01 --check-data
 ```
 
@@ -17,4 +17,4 @@ uv run python -m train.online.main \
 - Standardized advantages are clipped to `[-2, 2]`. Zero advantages contribute no updates. Check gradient direction with two different rewards. Positive advantages should increase the selected token log probability and negative ones should decrease it.
 - The loss implements an advantage-weighted policy gradient. Collected data lacks token-level old policy log probabilities. Advantage clipping differs from PPO ratio clipping. There is no reference-policy KL term.
 
-Training requires eight available GPUs. Replace `--check-data` with `--output-dir` and a fresh path. Verify the new adapter loads before collecting the next round under its model name.
+Training requires eight available GPUs. Replace `--check-data` with `--output-dir` and a fresh path. Use full model directories for input and output. Training merges LoRA automatically. Point Berth to this round’s `bloom` directory and verify with `$vllm` before collection.

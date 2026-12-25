@@ -27,7 +27,7 @@ The preview resolves Harbor configuration without starting Docker. For collectio
 PYTHONPATH=harbor/bloom-dsh OPENAI_API_KEY=bloom-local uv run --no-sync harbor run \
   -p harbor/tasks/ball \
   -a dsh_agent:DshAgent \
-  -m openai/Qwen4-35B-A3B-SFT \
+  -m openai/bloom \
   --base-url http://172.17.0.1:8000/v1 \
   --ak context_window=131072 \
   --ak max_tokens=8192 \

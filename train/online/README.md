@@ -1,12 +1,12 @@
-This directory contains online post-training pipelines where the active policy generates rollouts and receives live reward feedback (e.g., GRPO / RLVR).
+# Agent GRPO
 
-## Quick Start
-
-Run a full-parameter GRPO smoke test on eight GPUs:
+Use the model that generated the scored Harbor rollouts. Run from the repository root.
 
 ```bash
-cd train/online
-python main.py
+uv run python -m train.online.main \
+  --model-dir models/rounds/sft/bloom \
+  --data-dir output/rollouts/round-01 \
+  --output-dir models/rounds/grpo-01/bloom
 ```
 
-The trained checkpoint is saved to `train/output/`.
+Training merges the LoRA update into a standalone model for local evaluation.

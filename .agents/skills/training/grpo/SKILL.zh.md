@@ -4,7 +4,7 @@
 
 ```bash
 uv run python -m train.online.main \
-  --model-dir models/Qwen4-35B-A3B-SFT \
+  --model-dir models/rounds/sft/bloom \
   --data-dir output/rollouts/round-01 --check-data
 ```
 
@@ -12,4 +12,4 @@ uv run python -m train.online.main \
 - 标准化优势裁剪到 `[-2, 2]`。零优势样本不参与更新。用两条不同奖励的样本检查梯度方向，正优势提高已选 token 的对数概率，负优势降低它。
 - 当前损失是优势加权的策略梯度。采集数据没有旧策略逐 token 对数概率。优势裁剪与 PPO 概率比裁剪不同，当前也没有参考策略 KL 项。
 
-实际训练需要八张空闲 GPU。将 `--check-data` 换成 `--output-dir` 和新路径。确认新适配器能加载后，再按新模型名采集下一轮。
+实际训练需要八张空闲 GPU。将 `--check-data` 换成 `--output-dir` 和新路径。输入和输出均为完整模型。训练结束后自动合并 LoRA。将 Berth 指向本轮的 `bloom` 目录，用 `$vllm` 验证后再采集。

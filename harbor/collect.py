@@ -82,7 +82,7 @@ def collect_job(job_dir, name, args, batch_dir, session_ids):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="Qwen4-35B-A3B-SFT")
+    parser.add_argument("--model", default="bloom")
     parser.add_argument("--base-url", default="http://172.17.0.1:8000/v1")
     parser.add_argument(
         "--output-dir", required=True, type=Path, help="New directory for this batch"

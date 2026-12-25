@@ -8,85 +8,75 @@ The best architecture intelligence will emerge here:)
 
 </div>
 
-## Quick Start
+## Bloom
 
-Bloom uses uv to manage Python packages and virtual environments. To install uv, run the command below or follow the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/).
+Bloom trains and evaluates models and publishes standalone checkpoints to
+[Hugging Face](https://huggingface.co/DangoSys/bloom).
+[Berth](https://github.com/DangoSys/berth) owns inference. Both Bloom and
+[Buckyball](https://github.com/DangoSys/buckyball) pin Berth at `service/`.
+Bloom uses local training output. Buckyball downloads a published release.
+
+## Train
+
+Run from the repository root with [uv](https://docs.astral.sh/uv/).
+Download the base checkpoint once. Stop Berth before training to free all eight GPUs.
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync --locked
+uv run python train/framework/download_qwen4_35b_a3b.py
+uv run python -m train.offline.main \
+  --model-dir models/Qwen4-35B-A3B \
+  --data-dir output/rollouts/selected \
+  --output-dir models/rounds/sft/bloom
 ```
 
-1. Installation
+Use selected demonstration trajectories for SFT. Both SFT and GRPO use
+FSDP2 and LoRA internally. After the workers exit, Bloom merges the update
+on CPU and writes one complete model to a fresh output directory. Reserve
+host RAM for the full model and disk space for each round.
 
-Set up the Python environment and install the training dependencies.
+## Evaluate locally with Berth
 
-```bash
-uv sync
-```
-
-2. Activate the Python environment
-
-```bash
-source .venv/bin/activate
-```
-
-## Run the Loop
-
-### How to Deploy Custom Model
-
-1. Install the inference environment and download the Bloom model into `service/models/bloom/`:
+Keep the final directory name `bloom`. Berth uses the resolved directory
+name as its API model ID. Point the symlink at the round under evaluation
+and restart Berth when changing rounds.
 
 ```bash
+git submodule update --init -- service
 ./service/deploy/install.sh
-service/deploy/.venv/bin/python service/deploy/download.py
-```
-
-2. Start the local vLLM server (`0.0.0.0:8000`). Binding to `0.0.0.0` lets local Harbor Docker sandboxes reach vLLM directly at `http://172.17.0.1:8000/v1`:
-
-```bash
+mkdir -p service/models
+ln -sfnT ../../models/rounds/sft/bloom service/models/bloom
 service/deploy/.venv/bin/python service/deploy/main.py
 ```
 
-3. Verify the deployed model:
+From a second terminal, check `curl -fsS http://127.0.0.1:8000/v1/models`.
+For [Harbor collection](harbor/README.md), start `bbdev start --server --port 5300`
+on the EDA server. Use a compatible Buckyball checkout containing
+`examples/prefab/units/balls/` and supporting `bbdev uvm --ball`.
 
 ```bash
-curl -fsS http://127.0.0.1:8000/v1/models
-```
-
-### How to Generate Trace
-
-Harbor runs [Bloom DSH](harbor/README.md) in Docker and sends hardware builds and UVM simulations to the EDA server.
-
-1. On the EDA server, start the `bbdev` server:
-
-```bash
-bbdev start --server --port 5300
-```
-
-2. Build the sandbox from a compatible Buckyball checkout and preview the first batch:
-
-```bash
-./harbor/install.sh /path/to/buckyball
+./harbor/install.sh /path/to/compatible-buckyball
 uv run --no-sync python harbor/collect.py --start 0 --count 1 \
   --output-dir output/rollouts/round-01 --dry-run
 ```
 
-Remove `--dry-run` to collect trajectories and `scores.jsonl`. See [Harbor](harbor/README.md) for the standalone trial.
-
-### How to Train
-
-Stop `service/deploy/main.py` before training so all 8 GPUs are free for FSDP2 + LoRA training.
-
-1. **Offline SFT** (`train/dataset/ball/output/` → `models/Qwen4-35B-A3B-SFT/`):
+Remove `--dry-run` to collect trajectories and scores. Stop Berth, then
+train GRPO from the same model that generated the batch.
 
 ```bash
-uv run python train/offline/main.py
+uv run python -m train.online.main \
+  --model-dir models/rounds/sft/bloom \
+  --data-dir output/rollouts/round-01 \
+  --output-dir models/rounds/grpo-01/bloom
 ```
 
-2. **Online Agent GRPO** (`train/online/rollouts/` → `models/Qwen4-35B-A3B-GRPO/`):
+## Publish a validated model
+
+Evaluate the candidate locally first. The first command checks that the
+model and tokenizer load offline. The second repeats the check and uploads
+the complete checkpoint using your Hugging Face credentials.
 
 ```bash
-uv run python train/online/main.py
+uv run python -m train.publish --model-dir models/rounds/grpo-01/bloom
+uv run python -m train.publish --model-dir models/rounds/grpo-01/bloom --upload
 ```
-
-3. Restart `service/deploy/main.py` to start the next trace-generation round.

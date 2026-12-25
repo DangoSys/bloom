@@ -16,10 +16,10 @@ def main():
     print(f"Encoded {len(examples)} training examples from {args.data_dir}.")
     if args.check_data:
         return
-    dist.launch_workers(
-        trainer.train_worker, 8, (args.model_dir, examples, args.output_dir)
+    dist.train_and_merge(
+        trainer.train_worker, 8, args.model_dir, examples, args.output_dir
     )
-    print(f"Training complete. Adapter saved to {args.output_dir}.")
+    print(f"Training complete. Merged model saved to {args.output_dir}.")
 
 
 if __name__ == "__main__":

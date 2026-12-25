@@ -5,9 +5,12 @@ description: Configure or diagnose Bloom local model serving, OpenAI-compatible 
 
 # Inference service
 
-Run from the repository root. On first deployment or after an inference dependency change, run `./service/deploy/install.sh` to install `service/deploy/uv.lock` into `service/deploy/.venv`. Collection and training share the root `.venv`. If the checkpoint is not present yet, run `service/deploy/.venv/bin/python service/deploy/download.py` to download `DangoSys/bloom` into `service/models/bloom`.
+Run from the repository root. On first deployment or after an inference dependency change, run `./service/deploy/install.sh` to install `service/deploy/uv.lock` into `service/deploy/.venv`. Collection and training share the root `.venv`. Use the complete local checkpoint produced by training. Link Berth to the selected round. The target directory must be named `bloom`.
 
 ```bash
+git submodule update --init -- service
+mkdir -p service/models
+ln -sfnT ../../models/rounds/sft/bloom service/models/bloom
 service/deploy/.venv/bin/python service/deploy/main.py
 ```
 

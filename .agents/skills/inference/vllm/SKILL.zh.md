@@ -1,8 +1,11 @@
 # 推理服务
 
-从仓库根目录运行。首次部署或更新推理依赖时执行 `./service/deploy/install.sh`，按 `service/deploy/uv.lock` 安装到 `service/deploy/.venv`；采集和训练共用根目录 `.venv`。若本地尚未下载模型，先执行 `service/deploy/.venv/bin/python service/deploy/download.py` 从 `DangoSys/bloom` 拉取到 `service/models/bloom`。
+从仓库根目录运行。首次部署或更新推理依赖时执行 `./service/deploy/install.sh`，按 `service/deploy/uv.lock` 安装到 `service/deploy/.venv`；采集和训练共用根目录 `.venv`。Bloom 使用训练后合并的本地完整模型。将 Berth 的模型链接指向要评估的轮次，目标目录名须为 `bloom`。
 
 ```bash
+git submodule update --init -- service
+mkdir -p service/models
+ln -sfnT ../../models/rounds/sft/bloom service/models/bloom
 service/deploy/.venv/bin/python service/deploy/main.py
 ```
 

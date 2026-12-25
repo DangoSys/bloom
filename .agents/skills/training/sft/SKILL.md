@@ -17,4 +17,4 @@ uv run python -m train.offline.main \
 
 Check the example count. One long session can yield several chunks. When changing the loss, verify that each target is predicted from the preceding position and masked positions contribute no loss. The current per-device batch size is one.
 
-Training uses eight GPUs. Verify availability and avoid overlap with serving. Replace `--check-data` with `--output-dir` and a new directory. A base checkpoint creates a LoRA adapter. An adapter input continues training its weights. After success, check the adapter configuration, weights, tokenizer and base path. Verify loading with `$vllm`.
+Training uses eight GPUs. Verify availability and avoid overlap with serving. Replace `--check-data` with `--output-dir` and a new directory. Use full model directories for input and output. Training merges LoRA automatically. Point Berth to this round’s `bloom` directory and verify with `$vllm` before collection.
