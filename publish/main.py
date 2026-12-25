@@ -7,7 +7,9 @@ from huggingface_hub import HfApi
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 
-def main():
+if __name__ == "__main__":
+    if len(sys.argv) != 1:
+        raise SystemExit("Usage: uv run python publish/main.py")
     model_dir = Path(__file__).resolve().parents[1] / "service/models/bloom"
     if int((model_dir / ".grpo_round").read_text(encoding="utf-8")) < 1:
         raise ValueError("Train a GRPO checkpoint before publishing")
@@ -55,9 +57,3 @@ def main():
         commit_message=f"Publish {model_dir.name} checkpoint",
     )
     print(result.commit_url)
-
-
-if __name__ == "__main__":
-    if len(sys.argv) != 1:
-        raise SystemExit("Usage: uv run python publish/main.py")
-    main()

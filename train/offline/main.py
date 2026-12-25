@@ -10,7 +10,9 @@ from train.framework import dist, paths
 from train.offline import dataset, trainer
 
 
-def main():
+if __name__ == "__main__":
+    if len(sys.argv) != 1:
+        raise SystemExit("Usage: uv run python train/offline/main.py")
     if (paths.MODEL / ".grpo_round").exists():
         raise FileExistsError("SFT has already completed for service/models/bloom")
     data_dir = paths.ROLLOUTS / "selected"
@@ -18,9 +20,3 @@ def main():
     print(f"Encoded {len(examples)} training examples from {data_dir}.")
     dist.train_and_merge(trainer.train_worker, 8, paths.MODEL, examples, 0)
     print(f"Training complete. Merged model saved to {paths.MODEL}.")
-
-
-if __name__ == "__main__":
-    if len(sys.argv) != 1:
-        raise SystemExit("Usage: uv run python train/offline/main.py")
-    main()

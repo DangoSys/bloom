@@ -114,7 +114,7 @@ def select_tasks(task, count):
     return [(name, directory)]
 
 
-def main():
+if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--task",
@@ -208,7 +208,3 @@ def main():
 
         batch_dir.rename(output_dir)
         print(f"Saved {len(session_ids)} trajectories to {output_dir}")
-
-
-if __name__ == "__main__":
-    main()
