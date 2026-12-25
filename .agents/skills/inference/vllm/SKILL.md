@@ -5,7 +5,7 @@ description: Configure or diagnose Bloom local model serving, OpenAI-compatible 
 
 # Inference service
 
-Run from the repository root. On first deployment or after an inference dependency change, run `./install.sh` to install `service/deploy/uv.lock` into `service/deploy/.venv`. Collection and training share the root `.venv`. Use the complete local checkpoint produced by training. Restart Berth after each training round.
+Run from the repository root. On first deployment or after an inference dependency change, run `./scripts/install.sh` to install `service/deploy/uv.lock` into `service/deploy/.venv`. Collection and training share the root `.venv`. Use the complete local checkpoint produced by training. Restart Berth after each training round.
 
 ```bash
 uv run python service/deploy/main.py

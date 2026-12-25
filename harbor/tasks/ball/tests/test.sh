@@ -7,7 +7,7 @@ if [[ ! "$ball" =~ ^[a-z][a-z0-9_]*$ ]]; then
   echo "Invalid Ball name" >&2
   exit 1
 fi
-ball_dir="/workspace/buckyball/examples/prefab/units/balls/$ball"
+ball_dir="/workspace/buckyball/examples/prefab/balls/$ball"
 
 cleanup_remote() {
   curl -fsS -X POST "$BBDEV_REMOTE/remote/sync" \
