@@ -18,10 +18,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 1. Installation
 
-Install the training and inference environments, including Berth and its harness.
+Install the training, publishing and inference dependencies and build the [Harbor sandbox](harbor/README.md). The installer fetches Buckyball automatically. The image build requires Docker, rsync, npm and Corepack.
 
 ```bash
-./install.sh
+./scripts/install.sh
 ```
 
 2. Activate the Python environment
@@ -54,7 +54,7 @@ curl -fsS http://127.0.0.1:8000/v1/models
 
 ### How to Generate Trace
 
-Harbor runs Ball tasks in Docker. The [sandbox](harbor/README.md) uses `service/harness/dsh` to call the local Berth model and sends hardware builds and UVM simulations to the EDA server.
+Harbor runs Ball tasks in Docker. The [sandbox](harbor/README.md) uses `service/harness/dsh` to call the local Berth model. Remote UVM trials require a sync-enabled bbdev client and EDA server.
 
 1. On the EDA server, start the `bbdev` server:
 
@@ -62,10 +62,9 @@ Harbor runs Ball tasks in Docker. The [sandbox](harbor/README.md) uses `service/
 bbdev start --server --port 5300
 ```
 
-2. After SFT, restart Berth, build the sandbox from a compatible Buckyball checkout and collect the first batch.
+2. After SFT, restart Berth and collect the first batch.
 
 ```bash
-./harbor/install.sh /path/to/buckyball
 uv run python harbor/collect.py --task harbor/tasks/ball
 ```
 

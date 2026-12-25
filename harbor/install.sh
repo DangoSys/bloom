@@ -1,27 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 || -z "$1" ]]; then
-  echo "Usage: $0 <Buckyball source directory or rsync source>" >&2
-  exit 2
-fi
-
 harbor_dir="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 stage="$work/image"
 mkdir -p "$stage/buckyball" "$stage/harness" "$work/dsh"
 
+echo "Fetching Buckyball and its verification sources..."
+buckyball="$work/buckyball"
+git init -q "$buckyball"
+git -C "$buckyball" remote add origin https://github.com/DangoSys/buckyball.git
+git -C "$buckyball" fetch --depth 1 origin c4f9dbf188e685b4fdb0be697625f57d3d1a01b9
+git -C "$buckyball" checkout -q --detach FETCH_HEAD
+git -C "$buckyball" submodule update --init --depth 1 -- verify
+
 echo "Staging the Buckyball sandbox sources..."
 rsync -ar --files-from=- \
   --exclude='output/' --exclude='target/' --exclude='build/' --exclude='out/' \
   --exclude='__pycache__/' --exclude='*.log' --exclude='ucli.key' \
   --exclude='*.vcd' --exclude='*.fsdb' --exclude='*.saif' --exclude='*.vdb' \
-  "$1/" "$stage/buckyball/" <<'FILES'
-AGENTS.md
+  "$buckyball/" "$stage/buckyball/" <<'FILES'
 .agents/
 examples/build.sc
-examples/prefab/units/balls/
+examples/prefab/balls/
 arch/src/main/scala/
 verify/uvm/
 docs/

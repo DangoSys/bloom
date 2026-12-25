@@ -1,6 +1,6 @@
 # Harbor and Berth
 
-Harbor runs Ball tasks in Docker. The sandbox runs `service/harness/dsh` from Berth and calls its local vLLM endpoint at `http://172.17.0.1:8000/v1`. The sandbox sends hardware builds and UVM runs to `bbdev` at `http://192.168.99.15:5300`.
+Harbor runs Ball tasks in Docker. The sandbox runs `service/harness/dsh` from Berth and calls its local vLLM endpoint at `http://172.17.0.1:8000/v1`. The configured target for hardware builds and UVM runs is `bbdev` at `http://192.168.99.15:5300`.
 
 ## Layout
 
@@ -11,13 +11,9 @@ Harbor runs Ball tasks in Docker. The sandbox runs `service/harness/dsh` from Be
 
 ## Batch collection
 
-Run `./install.sh` at the Bloom root first. Build the sandbox once with a Buckyball checkout containing
-`examples/prefab/units/balls/` and supporting `bbdev uvm --ball` and remote sync.
-Start `bbdev start --server --port 5300` on the EDA server.
+Run `./scripts/install.sh` from the Bloom root. It fetches the pinned Buckyball revision and its `verify` submodule into a temporary directory, builds the image and removes the checkout. No local Buckyball checkout is required.
 
-```bash
-./harbor/install.sh /path/to/compatible-buckyball
-```
+The public Buckyball client supports `bbdev uvm --ball` but lacks the `BBDEV_REMOTE` workspace sync used by the verifier. Remote trials require a client and server with that support. Start `bbdev start --server --port 5300` on the EDA server.
 
 After SFT, [start Berth](../README.md#how-to-deploy-custom-model) with the updated `service/models/bloom/` checkpoint.
 Pass a task directory relative to the repository root. `--task` is required.
