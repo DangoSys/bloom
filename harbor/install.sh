@@ -9,10 +9,8 @@ mkdir -p "$stage/buckyball" "$stage/harness" "$work/dsh"
 
 echo "Fetching Buckyball and its verification sources..."
 buckyball="$work/buckyball"
-git init -q "$buckyball"
-git -C "$buckyball" remote add origin https://github.com/DangoSys/buckyball.git
-git -C "$buckyball" fetch --depth 1 origin c4f9dbf188e685b4fdb0be697625f57d3d1a01b9
-git -C "$buckyball" checkout -q --detach FETCH_HEAD
+git clone --depth 1 --branch 0.3.0-alpha \
+  https://github.com/DangoSys/buckyball.git "$buckyball"
 git -C "$buckyball" submodule update --init --depth 1 -- verify
 
 echo "Staging the Buckyball sandbox sources..."
