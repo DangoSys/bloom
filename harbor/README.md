@@ -11,15 +11,23 @@ Harbor runs Ball tasks in Docker. Bloom DSH calls the local vLLM endpoint at `ht
 
 ## Batch collection
 
-Run from the repository root with a Buckyball checkout that supports `bbdev uvm --ball` and remote synchronization.
+Build the sandbox once with a Buckyball checkout containing
+`examples/prefab/units/balls/` and supporting `bbdev uvm --ball` and remote sync.
+Start `bbdev start --server --port 5300` on the EDA server.
 
 ```bash
-./harbor/install.sh /path/to/buckyball
-uv run --no-sync python harbor/collect.py --start 0 --count 1 \
-  --output-dir output/rollouts/round-01 --dry-run
+./harbor/install.sh /path/to/compatible-buckyball
 ```
 
-The preview resolves Harbor configuration without starting Docker. For collection, start the model service and the EDA server, choose a new output directory and remove `--dry-run`. An incomplete batch is never published.
+Start Berth as described in the [training workflow](../README.md#train).
+Run from the repository root. Use `--start 0 --count 1` to run only the first task.
+
+```bash
+uv run python harbor/collect.py
+```
+
+The active model determines the numbered batch in `output/rollouts/`.
+An incomplete batch is never published. Train GRPO before collecting the next batch.
 
 ## Standalone trial
 

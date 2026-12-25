@@ -12,4 +12,4 @@ Trace one session from raw events to training labels. Select an explicit dataset
 - Read `scores.jsonl` separately. Online data requires one score per session and finite numeric rewards in `[0, 1]`. Reject duplicates, missing and extra records. Keep groups for the same task in different sampling rounds separate.
 - Use the local Qwen4 encoder for tokens and labels. Verify masking of user messages, tool results and template prefills. Overlap chunks by one context token and mask the first label. Concatenate all valid targets in order and compare token by token with the original unchunked targets.
 
-Run `--check-data` through `$sft` or `$grpo` on the real inputs. Distinguish session, chunk and loss-bearing token counts.
+Inspect the encoding stage of `$sft` or `$grpo` on the real inputs. Distinguish session, chunk and loss-bearing token counts.

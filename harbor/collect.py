@@ -9,9 +9,13 @@ import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
+from urllib.request import urlopen
 from uuid import uuid4
 
 from tasks.ball import catalog
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from train.framework import paths
 
 
 def collect_job(job_dir, name, args, batch_dir, session_ids):
@@ -72,7 +76,7 @@ def collect_job(job_dir, name, args, batch_dir, session_ids):
         record = {
             "group": job_dir.name,
             "ball": name,
-            "model": args.model,
+            "model": "bloom",
             "session_id": sid,
             "reward": reward,
         }
@@ -82,31 +86,25 @@ def collect_job(job_dir, name, args, batch_dir, session_ids):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="bloom")
-    parser.add_argument("--base-url", default="http://172.17.0.1:8000/v1")
-    parser.add_argument(
-        "--output-dir", required=True, type=Path, help="New directory for this batch"
-    )
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--count", type=int)
     parser.add_argument("--n-samples", type=int, default=4)
     parser.add_argument("--n-concurrent", type=int, default=4)
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Resolve Harbor config without starting Docker",
-    )
     args = parser.parse_args()
-    if not args.model.strip() or not args.base_url.strip():
-        parser.error("--model and --base-url must be nonempty")
     task_count = len(catalog.TASKS)
     end = task_count if args.count is None else args.start + args.count
     if not 0 <= args.start < end <= task_count:
         parser.error(f"Select a nonempty range within the {task_count} tasks")
     if min(args.n_samples, args.n_concurrent) < 1:
         parser.error("--n-samples and --n-concurrent must be positive")
-    if args.output_dir.exists():
-        parser.error(f"Output directory already exists: {args.output_dir}")
+    _, output_dir = paths.next_round()
+    if output_dir.exists() or output_dir.is_symlink():
+        parser.error(f"Output directory already exists: {output_dir}")
+
+    with urlopen("http://127.0.0.1:8000/v1/models", timeout=10) as response:
+        models = json.load(response)["data"]
+    if not any(m["id"] == "bloom" and Path(m["root"]) == paths.MODEL for m in models):
+        raise RuntimeError(f"Restart Berth with {paths.MODEL} before collecting")
 
     harbor_dir = Path(__file__).resolve().parent
     jobs_dir = harbor_dir.parent / "output/harbor-jobs"
@@ -115,12 +113,9 @@ def main():
         "PYTHONPATH": str(harbor_dir / "bloom-dsh"),
         "OPENAI_API_KEY": "bloom-local",
     }
-    if not args.dry_run:
-        args.output_dir.parent.mkdir(parents=True, exist_ok=True)
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
     # Stage beside the destination so a single rename publishes the entire batch.
-    with tempfile.TemporaryDirectory(
-        dir=None if args.dry_run else args.output_dir.parent
-    ) as tmp:
+    with tempfile.TemporaryDirectory(dir=output_dir.parent) as tmp:
         batch_dir = Path(tmp) / "batch"
         batch_dir.mkdir()
         session_ids = set()
@@ -140,9 +135,9 @@ def main():
                 "--agent",
                 "dsh_agent:DshAgent",
                 "--model",
-                f"openai/{args.model}",
+                "openai/bloom",
                 "--base-url",
-                args.base_url,
+                "http://172.17.0.1:8000/v1",
                 "--ak",
                 "context_window=131072",
                 "--ak",
@@ -152,18 +147,14 @@ def main():
                 "--n-concurrent",
                 str(args.n_concurrent),
             ]
-            if args.dry_run:
-                cmd.append("--print-config")
             print(f"[{name}] Harbor job: {jobs_dir / group}", flush=True)
             result = subprocess.run(cmd, check=False, env=env)
             if result.returncode:
                 raise SystemExit(result.returncode)
-            if not args.dry_run:
-                collect_job(jobs_dir / group, name, args, batch_dir, session_ids)
+            collect_job(jobs_dir / group, name, args, batch_dir, session_ids)
 
-        if not args.dry_run:
-            batch_dir.rename(args.output_dir)
-            print(f"Saved {len(session_ids)} trajectories to {args.output_dir}")
+        batch_dir.rename(output_dir)
+        print(f"Saved {len(session_ids)} trajectories to {output_dir}")
 
 
 if __name__ == "__main__":

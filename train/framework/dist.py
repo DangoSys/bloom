@@ -1,6 +1,6 @@
 """Shared multi-GPU spawn and Qwen4 FSDP2 + LoRA helpers."""
 
-import argparse
+import ctypes
 import os
 import shutil
 import socket
@@ -20,34 +20,6 @@ class CpuEmbedding:
         return torch.nn.functional.embedding(ids, self.weight)
 
 
-def parse_training_args(description):
-    """Use the same input and output rules for both training stages."""
-    parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("--model-dir", required=True)
-    parser.add_argument("--data-dir", required=True)
-    action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument(
-        "--check-data",
-        action="store_true",
-        help="Encode the dataset without loading weights or starting workers",
-    )
-    action.add_argument(
-        "--output-dir", type=Path, help="New directory for the merged model"
-    )
-    args = parser.parse_args()
-    if not args.model_dir.strip() or not args.data_dir.strip():
-        parser.error("--model-dir and --data-dir must be nonempty")
-    args.model_dir = Path(args.model_dir).resolve(strict=True)
-    if (args.model_dir / "adapter_config.json").exists():
-        parser.error("--model-dir must contain a complete model")
-    args.data_dir = Path(args.data_dir).resolve(strict=True)
-    if args.output_dir is not None and (
-        args.output_dir.exists() or args.output_dir.is_symlink()
-    ):
-        parser.error(f"Output directory already exists: {args.output_dir}")
-    return args
-
-
 def setup_worker(rank, gpu_count, port):
     os.environ.update(
         MASTER_ADDR="127.0.0.1",
@@ -61,12 +33,15 @@ def setup_worker(rank, gpu_count, port):
     torch.cuda.set_device(rank)
 
 
-def train_and_merge(worker_fn, gpu_count, model_dir, examples, output_dir):
+def train_and_merge(worker_fn, gpu_count, model_dir, examples, round_number):
+    if (model_dir / "adapter_config.json").exists():
+        raise ValueError(f"Expected a complete model: {model_dir}")
+    if model_dir.is_symlink():
+        raise ValueError(f"Expected a local model directory: {model_dir}")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
-    output_dir.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=output_dir.parent) as tmp:
+    with TemporaryDirectory(dir=model_dir.parent) as tmp:
         adapter = Path(tmp) / "adapter"
         torch.multiprocessing.spawn(
             worker_fn,
@@ -94,7 +69,24 @@ def train_and_merge(worker_fn, gpu_count, model_dir, examples, output_dir):
         # The next training round loads the custom Qwen encoder offline.
         for source in model_dir.glob("*.py"):
             shutil.copy2(source, checkpoint / source.name)
-        checkpoint.rename(output_dir)
+        for name in ("LICENSE", "README-tokenizer.md"):
+            if (model_dir / name).is_file():
+                shutil.copy2(model_dir / name, checkpoint / name)
+        (checkpoint / ".grpo_round").write_text(f"{round_number}\n", encoding="utf-8")
+
+        # Linux can exchange two non-empty directories without a window where
+        # models/bloom is missing. The temporary directory then holds the old model.
+        at_fdcwd, rename_exchange = -100, 2
+        renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
+        if renameat2(
+            at_fdcwd,
+            os.fsencode(checkpoint),
+            at_fdcwd,
+            os.fsencode(model_dir),
+            rename_exchange,
+        ):
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error), model_dir)
 
 
 def fsdp2_config():

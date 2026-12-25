@@ -1,9 +1,6 @@
 .aws
 .venv
-/models/rounds/
-/models/Qwen4-35B-A3B/
-/models/Qwen4-35B-A3B-GRPO/
-/models/Qwen4-35B-A3B-SFT/
+/models/
 __pycache__/
 output/
 train/dataset/ball/qwen4/

@@ -1,12 +1,12 @@
 # 推理服务
 
-从仓库根目录运行。首次部署或更新推理依赖时执行 `./service/deploy/install.sh`，按 `service/deploy/uv.lock` 安装到 `service/deploy/.venv`；采集和训练共用根目录 `.venv`。Bloom 使用训练后合并的本地完整模型。将 Berth 的模型链接指向要评估的轮次，目标目录名须为 `bloom`。
+从仓库根目录运行。首次部署或更新推理依赖时执行 `./service/deploy/install.sh`，按 `service/deploy/uv.lock` 安装到 `service/deploy/.venv`；采集和训练共用根目录 `.venv`。Bloom 使用训练后合并的本地完整模型。首次使用时将 Berth 链接到 `models/bloom`，每轮训练后重启服务。
 
 ```bash
 git submodule update --init -- service
 mkdir -p service/models
-ln -sfnT ../../models/rounds/sft/bloom service/models/bloom
-service/deploy/.venv/bin/python service/deploy/main.py
+ln -sT ../../models/bloom service/models/bloom
+uv run python service/deploy/main.py
 ```
 
 服务固定加载 `service/models/bloom` 并以 `bloom` 作为 API 模型 ID。实际启动前确认 GPU 0 至 3 和端口 8000 可用。服务监听所有网卡，检查访问范围。启动后从主机请求 `curl -fsS http://127.0.0.1:8000/v1/models`，确认 `bloom` 就绪后向 `/v1/chat/completions` 发送短请求并检查返回内容。
