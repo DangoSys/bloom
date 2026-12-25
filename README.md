@@ -18,6 +18,8 @@ Bloom uses local training output. Buckyball downloads a published release.
 
 ## Train
 
+### Offline SFT
+
 Run from the repository root with [uv](https://docs.astral.sh/uv/).
 Download the base checkpoint once. Stop Berth before training to free all eight GPUs.
 
@@ -35,7 +37,7 @@ FSDP2 and LoRA internally. After the workers exit, Bloom merges the update
 on CPU and writes one complete model to a fresh output directory. Reserve
 host RAM for the full model and disk space for each round.
 
-## Evaluate locally with Berth
+### Collect scored rollouts with Berth and Harbor
 
 Keep the final directory name `bloom`. Berth uses the resolved directory
 name as its API model ID. Point the symlink at the round under evaluation
@@ -60,8 +62,13 @@ uv run --no-sync python harbor/collect.py --start 0 --count 1 \
   --output-dir output/rollouts/round-01 --dry-run
 ```
 
-Remove `--dry-run` to collect trajectories and scores. Stop Berth, then
-train GRPO from the same model that generated the batch.
+Remove `--dry-run` to collect trajectories and scores.
+
+### Reinforcement learning with GRPO
+
+Stop Berth and train from the SFT checkpoint that generated this batch.
+For subsequent rounds, collect fresh rollouts with the latest GRPO checkpoint
+and use that same checkpoint as the next training input.
 
 ```bash
 uv run python -m train.online.main \
@@ -72,11 +79,12 @@ uv run python -m train.online.main \
 
 ## Publish a validated model
 
-Evaluate the candidate locally first. The first command checks that the
-model and tokenizer load offline. The second repeats the check and uploads
+Use Berth to evaluate the latest GRPO checkpoint locally before publishing.
+The first command checks that the
+The second repeats the check and uploads
 the complete checkpoint using your Hugging Face credentials.
 
 ```bash
-uv run python -m train.publish --model-dir models/rounds/grpo-01/bloom
-uv run python -m train.publish --model-dir models/rounds/grpo-01/bloom --upload
+uv run python -m publish.main --model-dir models/rounds/grpo-01/bloom
+uv run python -m publish.main --model-dir models/rounds/grpo-01/bloom --upload
 ```
