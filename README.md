@@ -34,21 +34,20 @@ source .venv/bin/activate
 
 ### How to Deploy Custom Model
 
-1. Download the base model weights into `models/Qwen4-35B-A3B/`:
+1. Install the inference environment and download the Bloom model into `service/models/bloom/`:
 
 ```bash
-uv run python train/framework/download_qwen4_35b_a3b.py
+./service/deploy/install.sh
+service/deploy/.venv/bin/python service/deploy/download.py
 ```
 
 2. Start the local vLLM server (`0.0.0.0:8000`). Binding to `0.0.0.0` lets local Harbor Docker sandboxes reach vLLM directly at `http://172.17.0.1:8000/v1`:
 
 ```bash
-./service/install.sh
-service/.venv/bin/python service/main.py --model-dir models/Qwen4-35B-A3B \
-  --adapter-dir models/Qwen4-35B-A3B-SFT
+service/deploy/.venv/bin/python service/deploy/main.py
 ```
 
-3. Verify the deployed models:
+3. Verify the deployed model:
 
 ```bash
 curl -fsS http://127.0.0.1:8000/v1/models
@@ -76,7 +75,7 @@ Remove `--dry-run` to collect trajectories and `scores.jsonl`. See [Harbor](harb
 
 ### How to Train
 
-Stop `service/main.py` before training so all 8 GPUs are free for FSDP2 + LoRA training.
+Stop `service/deploy/main.py` before training so all 8 GPUs are free for FSDP2 + LoRA training.
 
 1. **Offline SFT** (`train/dataset/ball/output/` → `models/Qwen4-35B-A3B-SFT/`):
 
@@ -90,4 +89,4 @@ uv run python train/offline/main.py
 uv run python train/online/main.py
 ```
 
-3. Restart `service/main.py` to serve the newly trained LoRA adapter and start the next trace-generation round.
+3. Restart `service/deploy/main.py` to start the next trace-generation round.

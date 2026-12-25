@@ -1,3 +1,0 @@
-- insert:
-    - id: bloom-session-trace
-      name: "@bloom/dsh-session-trace"
