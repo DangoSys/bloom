@@ -30,15 +30,12 @@ bbdev/api/utils/
 FILES
 
 cd "$harbor_dir/.."
-uv sync --locked
 image="$(.venv/bin/python -c 'import tomllib; print(tomllib.load(open("harbor/tasks/ball/task.toml", "rb"))["environment"]["docker_image"])')"
 cp harbor/environment/nix-shim "$stage/"
-git submodule update --init --depth 1 -- service
 cp -r service/harness/{dsh,profile,packages} "$stage/harness/"
 
 echo "Building the pinned DeepSeek Harness..."
 source_dir=thirdparty/deepseek-harness
-git -C service submodule update --init --depth 1 -- "harness/$source_dir"
 git -C "service/harness/$source_dir" archive HEAD | tar -x -C "$work/dsh"
 export CI=true
 npm install --prefix "$work/node" --no-audit --no-fund node-linux-x64@24.22.3

@@ -1,9 +1,8 @@
 # 推理服务
 
-从仓库根目录运行。首次部署或更新推理依赖时执行 `./service/deploy/install.sh`，按 `service/deploy/uv.lock` 安装到 `service/deploy/.venv`；采集和训练共用根目录 `.venv`。Bloom 使用训练后合并的本地完整模型。每轮训练后重启服务。
+从仓库根目录运行。首次部署或更新推理依赖时执行 `./install.sh`，按 `service/deploy/uv.lock` 安装到 `service/deploy/.venv`；采集和训练共用根目录 `.venv`。Bloom 使用训练后合并的本地完整模型。每轮训练后重启服务。
 
 ```bash
-git submodule update --init -- service
 uv run python service/deploy/main.py
 ```
 

@@ -18,10 +18,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 1. Installation
 
-Set up the Python environment and install the training dependencies.
+Install the training and inference environments, including Berth and its harness.
 
 ```bash
-uv sync
+./install.sh
 ```
 
 2. Activate the Python environment
@@ -34,11 +34,9 @@ source .venv/bin/activate
 
 ### How to Deploy Custom Model
 
-1. Initialize [Berth](https://github.com/DangoSys/berth) and download the base model once into `service/models/bloom/`.
+1. Download the base model once into `service/models/bloom/`.
 
 ```bash
-git submodule update --init -- service
-./service/deploy/install.sh
 uv run python train/framework/download_qwen4_35b_a3b.py
 ```
 

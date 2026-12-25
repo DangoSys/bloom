@@ -11,7 +11,7 @@ Harbor runs Ball tasks in Docker. The sandbox runs `service/harness/dsh` from Be
 
 ## Batch collection
 
-Build the sandbox once with a Buckyball checkout containing
+Run `./install.sh` at the Bloom root first. Build the sandbox once with a Buckyball checkout containing
 `examples/prefab/units/balls/` and supporting `bbdev uvm --ball` and remote sync.
 Start `bbdev start --server --port 5300` on the EDA server.
 
