@@ -6,16 +6,12 @@ This directory contains post-training code for language models, organized into t
 
 ## Quick Start
 
-1. Download the base model weights:
+Follow the [training and publication workflow](../README.md#how-to-train).
+SFT and GRPO read and update `service/models/bloom/`. SFT uses demonstrations in
+`output/rollouts/selected/`. GRPO uses the next numbered batch in `output/rollouts/`.
+Both stages encode the data before starting workers.
 
-```bash
-cd train/framework
-uv run python download_qwen4_35b_a3b.py
-```
-
-2. Run online full-parameter GRPO on eight GPUs:
-
-```bash
-cd train/online
-python main.py
-```
+Training uses Linux directory exchange to replace the checkpoint after merging.
+Reserve temporary disk space for a second checkpoint. The previous weights
+are discarded after the exchange. The file `service/models/bloom/.grpo_round`
+records the completed round, starting at zero after SFT.

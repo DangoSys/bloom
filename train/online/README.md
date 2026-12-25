@@ -1,12 +1,10 @@
-This directory contains online post-training pipelines where the active policy generates rollouts and receives live reward feedback (e.g., GRPO / RLVR).
+# Agent GRPO
 
-## Quick Start
-
-Run a full-parameter GRPO smoke test on eight GPUs:
+Run from the repository root after collecting a scored batch and stopping Berth.
 
 ```bash
-cd train/online
-python main.py
+uv run python train/online/main.py
 ```
 
-The trained checkpoint is saved to `train/output/`.
+The first round uses SFT and `output/rollouts/round-01`. Each successful
+round replaces `service/models/bloom` and selects the next batch for collection.

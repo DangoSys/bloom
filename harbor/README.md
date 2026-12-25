@@ -1,25 +1,42 @@
-# Harbor and Bloom DSH
+# Harbor and Berth
 
-Harbor runs Ball tasks in Docker. Bloom DSH calls the local vLLM endpoint at `http://172.17.0.1:8000/v1`. The sandbox sends hardware builds and UVM runs to `bbdev` at `http://192.168.99.15:5300`.
+Harbor runs Ball tasks in Docker. The sandbox runs `service/harness/dsh` from Berth and calls its local vLLM endpoint at `http://172.17.0.1:8000/v1`. The sandbox sends hardware builds and UVM runs to `bbdev` at `http://192.168.99.15:5300`.
 
 ## Layout
 
 - `install.sh` builds `bloom-dsh-sandbox:local` from a Buckyball snapshot, the sandbox files in `environment/` and the pinned harness in `service/harness/`.
-- `bloom-dsh/` connects the preinstalled DSH and its session trace plugin to Harbor.
+- `bloom-dsh/` uses Harbor’s headless runner and ATIF exporter. The agent checks that `dsh` resolves to `/opt/bloom/harness/dsh` in the image.
 - `tasks/ball/` contains a standalone `vec_add_i16` task and a separate catalog for batch collection. Both use the same verifier.
 - `collect.py` runs the selected tasks and publishes one JSONL file per scored session plus `scores.jsonl`. Full trial logs stay under `output/harbor-jobs/`.
 
 ## Batch collection
 
-Run from the repository root with a Buckyball checkout that supports `bbdev uvm --ball` and remote synchronization.
+Run `./install.sh` at the Bloom root first. Build the sandbox once with a Buckyball checkout containing
+`examples/prefab/units/balls/` and supporting `bbdev uvm --ball` and remote sync.
+Start `bbdev start --server --port 5300` on the EDA server.
 
 ```bash
-./harbor/install.sh /path/to/buckyball
-uv run --no-sync python harbor/collect.py --start 0 --count 1 \
-  --output-dir output/rollouts/round-01 --dry-run
+./harbor/install.sh /path/to/compatible-buckyball
 ```
 
-The preview resolves Harbor configuration without starting Docker. For collection, start the model service and the EDA server, choose a new output directory and remove `--dry-run`. An incomplete batch is never published.
+After SFT, [start Berth](../README.md#how-to-deploy-custom-model) with the updated `service/models/bloom/` checkpoint.
+Pass a task directory relative to the repository root. `--task` is required.
+The standalone directory runs `vec_add_i16`.
+
+```bash
+uv run python harbor/collect.py --task harbor/tasks/ball
+```
+
+For a generated task, append its catalog name to `harbor/tasks/ball/`.
+By default only that task runs. This example runs `matmul` and then `matmul_u8`
+in [catalog order](tasks/ball/catalog.py).
+
+```bash
+uv run python harbor/collect.py --task harbor/tasks/ball/matmul --count 2
+```
+
+The active model determines the numbered batch in `output/rollouts/`.
+An incomplete batch is never published. Train GRPO before collecting the next batch.
 
 ## Standalone trial
 
@@ -27,7 +44,7 @@ The preview resolves Harbor configuration without starting Docker. For collectio
 PYTHONPATH=harbor/bloom-dsh OPENAI_API_KEY=bloom-local uv run --no-sync harbor run \
   -p harbor/tasks/ball \
   -a dsh_agent:DshAgent \
-  -m openai/Qwen4-35B-A3B-SFT \
+  -m openai/bloom \
   --base-url http://172.17.0.1:8000/v1 \
   --ak context_window=131072 \
   --ak max_tokens=8192 \

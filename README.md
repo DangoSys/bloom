@@ -18,10 +18,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 1. Installation
 
-Set up the Python environment and install the training dependencies.
+Install the training and inference environments, including Berth and its harness.
 
 ```bash
-uv sync
+./install.sh
 ```
 
 2. Activate the Python environment
@@ -34,17 +34,16 @@ source .venv/bin/activate
 
 ### How to Deploy Custom Model
 
-1. Install the inference environment and download the Bloom model into `service/models/bloom/`:
+1. Download the base model once into `service/models/bloom/`.
 
 ```bash
-./service/deploy/install.sh
-service/deploy/.venv/bin/python service/deploy/download.py
+uv run python train/framework/download_qwen4_35b_a3b.py
 ```
 
 2. Start the local vLLM server (`0.0.0.0:8000`). Binding to `0.0.0.0` lets local Harbor Docker sandboxes reach vLLM directly at `http://172.17.0.1:8000/v1`:
 
 ```bash
-service/deploy/.venv/bin/python service/deploy/main.py
+uv run python service/deploy/main.py
 ```
 
 3. Verify the deployed model:
@@ -55,7 +54,7 @@ curl -fsS http://127.0.0.1:8000/v1/models
 
 ### How to Generate Trace
 
-Harbor runs [Bloom DSH](harbor/README.md) in Docker and sends hardware builds and UVM simulations to the EDA server.
+Harbor runs Ball tasks in Docker. The [sandbox](harbor/README.md) uses `service/harness/dsh` to call the local Berth model and sends hardware builds and UVM simulations to the EDA server.
 
 1. On the EDA server, start the `bbdev` server:
 
@@ -63,30 +62,35 @@ Harbor runs [Bloom DSH](harbor/README.md) in Docker and sends hardware builds an
 bbdev start --server --port 5300
 ```
 
-2. Build the sandbox from a compatible Buckyball checkout and preview the first batch:
+2. After SFT, restart Berth, build the sandbox from a compatible Buckyball checkout and collect the first batch.
 
 ```bash
 ./harbor/install.sh /path/to/buckyball
-uv run --no-sync python harbor/collect.py --start 0 --count 1 \
-  --output-dir output/rollouts/round-01 --dry-run
+uv run python harbor/collect.py --task harbor/tasks/ball
 ```
 
-Remove `--dry-run` to collect trajectories and `scores.jsonl`. See [Harbor](harbor/README.md) for the standalone trial.
+Harbor saves trajectories and `scores.jsonl` under `output/rollouts/round-01/`. See [Harbor](harbor/README.md) for the standalone trial.
 
 ### How to Train
 
 Stop `service/deploy/main.py` before training so all 8 GPUs are free for FSDP2 + LoRA training.
 
-1. **Offline SFT** (`train/dataset/ball/output/` → `models/Qwen4-35B-A3B-SFT/`):
+Both stages replace `service/models/bloom/` with the merged model after successful training.
+
+1. **Offline SFT** uses selected demonstrations in `output/rollouts/selected/`.
 
 ```bash
 uv run python train/offline/main.py
 ```
 
-2. **Online Agent GRPO** (`train/online/rollouts/` → `models/Qwen4-35B-A3B-GRPO/`):
+2. **Online Agent GRPO** uses the scored batch collected with the current model.
 
 ```bash
 uv run python train/online/main.py
 ```
 
-3. Restart `service/deploy/main.py` to start the next trace-generation round.
+3. Restart Berth to evaluate the model or collect the next round. To publish the validated GRPO model to [DangoSys/bloom](https://huggingface.co/DangoSys/bloom), run
+
+```bash
+uv run python publish/main.py
+```

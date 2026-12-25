@@ -1,10 +1,11 @@
 """Shared multi-GPU spawn and Qwen4 FSDP2 + LoRA helpers."""
 
-import argparse
-import json
+import ctypes
 import os
+import shutil
 import socket
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import torch
 from peft import LoraConfig, PeftModel, get_peft_model
@@ -17,30 +18,6 @@ class CpuEmbedding:
 
     def __call__(self, ids):
         return torch.nn.functional.embedding(ids, self.weight)
-
-
-def parse_training_args(description):
-    """Use the same input and output rules for both training stages."""
-    parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("--model-dir", required=True)
-    parser.add_argument("--data-dir", required=True)
-    action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument(
-        "--check-data",
-        action="store_true",
-        help="Encode the dataset without loading weights or starting workers",
-    )
-    action.add_argument(
-        "--output-dir", type=Path, help="New directory for the trained adapter"
-    )
-    args = parser.parse_args()
-    if not args.model_dir.strip() or not args.data_dir.strip():
-        parser.error("--model-dir and --data-dir must be nonempty")
-    args.model_dir = Path(args.model_dir).resolve(strict=True)
-    args.data_dir = Path(args.data_dir).resolve(strict=True)
-    if args.output_dir is not None and args.output_dir.exists():
-        parser.error(f"Output directory already exists: {args.output_dir}")
-    return args
 
 
 def setup_worker(rank, gpu_count, port):
@@ -56,13 +33,60 @@ def setup_worker(rank, gpu_count, port):
     torch.cuda.set_device(rank)
 
 
-def launch_workers(worker_fn, gpu_count, extra_args):
+def train_and_merge(worker_fn, gpu_count, model_dir, examples, round_number):
+    if (model_dir / "adapter_config.json").exists():
+        raise ValueError(f"Expected a complete model: {model_dir}")
+    if model_dir.is_symlink():
+        raise ValueError(f"Expected a local model directory: {model_dir}")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
-    torch.multiprocessing.spawn(
-        worker_fn, args=(gpu_count, port, *extra_args), nprocs=gpu_count
-    )
+    with TemporaryDirectory(dir=model_dir.parent) as tmp:
+        adapter = Path(tmp) / "adapter"
+        torch.multiprocessing.spawn(
+            worker_fn,
+            args=(gpu_count, port, model_dir, examples, adapter),
+            nprocs=gpu_count,
+        )
+
+        # Reload on CPU after FSDP exits to retain the original ngram embeddings.
+        base = AutoModelForCausalLM.from_pretrained(
+            model_dir,
+            dtype=torch.bfloat16,
+            trust_remote_code=True,
+            local_files_only=True,
+            use_kernels=False,
+        )
+        merged = PeftModel.from_pretrained(
+            base, adapter, local_files_only=True
+        ).merge_and_unload(safe_merge=True)
+        checkpoint = Path(tmp) / "bloom"
+        merged.save_pretrained(checkpoint)
+        tokenizer = AutoTokenizer.from_pretrained(
+            adapter, trust_remote_code=True, local_files_only=True
+        )
+        tokenizer.save_pretrained(checkpoint)
+        # The next training round loads the custom Qwen encoder offline.
+        for source in model_dir.glob("*.py"):
+            shutil.copy2(source, checkpoint / source.name)
+        for name in ("LICENSE", "README-tokenizer.md"):
+            if (model_dir / name).is_file():
+                shutil.copy2(model_dir / name, checkpoint / name)
+        (checkpoint / ".grpo_round").write_text(f"{round_number}\n", encoding="utf-8")
+
+        # Linux can exchange two non-empty directories without a window where
+        # service/models/bloom is missing. The temporary directory then holds the old model.
+        at_fdcwd, rename_exchange = -100, 2
+        renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
+        if renameat2(
+            at_fdcwd,
+            os.fsencode(checkpoint),
+            at_fdcwd,
+            os.fsencode(model_dir),
+            rename_exchange,
+        ):
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error), model_dir)
 
 
 def fsdp2_config():
@@ -76,22 +100,13 @@ def fsdp2_config():
 
 
 def load_qwen4_lora(model_path):
-    path = Path(model_path)
-    adapter_cfg = path / "adapter_config.json"
-    is_adapter = adapter_cfg.exists()
-    base_path = path
-    if is_adapter:
-        config = json.loads(adapter_cfg.read_text(encoding="utf-8"))
-        base_name = Path(config["base_model_name_or_path"]).name
-        if not base_name or base_name == "..":
-            raise ValueError(f"Invalid base model in {adapter_cfg}")
-        base_path = (
-            Path(__file__).resolve().parents[2] / "models" / base_name
-        ).resolve(strict=True)
-    tokenizer = AutoTokenizer.from_pretrained(path, trust_remote_code=True)
+    tokenizer = AutoTokenizer.from_pretrained(
+        model_path, trust_remote_code=True, local_files_only=True
+    )
     tokenizer.pad_token = tokenizer.pad_token or tokenizer.eos_token
     model = AutoModelForCausalLM.from_pretrained(
-        base_path,
+        model_path,
+        local_files_only=True,
         dtype=torch.bfloat16,
         attn_implementation="sdpa",
         experts_implementation="grouped_mm",
@@ -105,10 +120,6 @@ def load_qwen4_lora(model_path):
             module.ngram_embedding = CpuEmbedding(weight)
     model.config.use_cache = False
     model.enable_input_require_grads()
-    if is_adapter:
-        model = PeftModel.from_pretrained(model, path, is_trainable=True)
-        model.peft_config["default"].base_model_name_or_path = str(base_path)
-        return model, tokenizer
     cfg = LoraConfig(
         r=64, lora_alpha=128, target_modules="all-linear", task_type="CAUSAL_LM"
     )
@@ -118,11 +129,6 @@ def load_qwen4_lora(model_path):
 def save_lora(model, tokenizer, output_dir, rank):
     model.save_pretrained(output_dir, is_main_process=(rank == 0))
     if rank == 0:
-        # PEFT needs the local base path while saving. Only the name is portable.
-        adapter_cfg = Path(output_dir) / "adapter_config.json"
-        config = json.loads(adapter_cfg.read_text(encoding="utf-8"))
-        config["base_model_name_or_path"] = Path(config["base_model_name_or_path"]).name
-        adapter_cfg.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
         tokenizer.save_pretrained(output_dir)
     torch.distributed.barrier()
     torch.distributed.destroy_process_group()
