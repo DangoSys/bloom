@@ -11,7 +11,7 @@ Collect the next batch from the repository root. Append `--start 0 --count 1` to
 uv run python harbor/collect.py
 ```
 
-1. Use `$vllm` to verify that Berth serves the current `models/bloom` and is reachable from the sandbox.
+1. Use `$vllm` to verify that Berth serves the current `service/models/bloom` and is reachable from the sandbox.
 2. Match the sandbox snapshot, task prompt, `tests/ball.txt` and remote EDA target. The template requires `examples/prefab/units/balls`, remote synchronization and the `--ball` selector for `bbdev uvm`. If upstream supports only `--ip`, stop and report the mismatch. An IP test cannot establish Ball correctness.
 3. Confirm that build and simulation return real results for the selected Ball. Distinguish infrastructure errors from design failures and check scoring evidence in the `verifier` logs.
 

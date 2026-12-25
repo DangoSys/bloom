@@ -10,4 +10,4 @@ uv run python train/offline/main.py
 
 核对输出的样本数。一个长会话可能生成多个训练块。修改损失时，检查每个目标都由前一个位置的 logits 预测，掩码位置不贡献损失。当前每卡每批一条样本。
 
-运行前停止 Berth 并确认八张 GPU 空闲。训练会自动合并 LoRA 并更新 `models/bloom`。重启 Berth 后用 `$vllm` 验证。
+运行前停止 Berth 并确认八张 GPU 空闲。训练会自动合并 LoRA 并更新 `service/models/bloom`。重启 Berth 后用 `$vllm` 验证。

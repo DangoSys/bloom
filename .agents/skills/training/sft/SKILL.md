@@ -15,4 +15,4 @@ uv run python train/offline/main.py
 
 Check the example count. One long session can yield several chunks. When changing the loss, verify that each target is predicted from the preceding position and masked positions contribute no loss. The current per-device batch size is one.
 
-Stop Berth and free all eight GPUs before training. Training merges LoRA and updates `models/bloom`. Restart Berth and verify with `$vllm`.
+Stop Berth and free all eight GPUs before training. Training merges LoRA and updates `service/models/bloom`. Restart Berth and verify with `$vllm`.

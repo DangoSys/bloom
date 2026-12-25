@@ -8,7 +8,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 
 def main():
-    model_dir = Path(__file__).resolve().parents[1] / "models/bloom"
+    model_dir = Path(__file__).resolve().parents[1] / "service/models/bloom"
     if int((model_dir / ".grpo_round").read_text(encoding="utf-8")) < 1:
         raise ValueError("Train a GRPO checkpoint before publishing")
     if any(model_dir.rglob("adapter_*")):

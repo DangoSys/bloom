@@ -1,11 +1,11 @@
-# Harbor and Bloom DSH
+# Harbor and Berth
 
-Harbor runs Ball tasks in Docker. Bloom DSH calls the local vLLM endpoint at `http://172.17.0.1:8000/v1`. The sandbox sends hardware builds and UVM runs to `bbdev` at `http://192.168.99.15:5300`.
+Harbor runs Ball tasks in Docker. The sandbox runs `service/harness/dsh` from Berth and calls its local vLLM endpoint at `http://172.17.0.1:8000/v1`. The sandbox sends hardware builds and UVM runs to `bbdev` at `http://192.168.99.15:5300`.
 
 ## Layout
 
 - `install.sh` builds `bloom-dsh-sandbox:local` from a Buckyball snapshot, the sandbox files in `environment/` and the pinned harness in `service/harness/`.
-- `bloom-dsh/` connects the preinstalled DSH and its session trace plugin to Harbor.
+- `bloom-dsh/` uses Harbor’s headless runner and ATIF exporter. The agent checks that `dsh` resolves to `/opt/bloom/harness/dsh` in the image.
 - `tasks/ball/` contains a standalone `vec_add_i16` task and a separate catalog for batch collection. Both use the same verifier.
 - `collect.py` runs the selected tasks and publishes one JSONL file per scored session plus `scores.jsonl`. Full trial logs stay under `output/harbor-jobs/`.
 
@@ -19,7 +19,7 @@ Start `bbdev start --server --port 5300` on the EDA server.
 ./harbor/install.sh /path/to/compatible-buckyball
 ```
 
-Start Berth as described in the [training workflow](../README.md#train).
+After SFT, [start Berth](../README.md#how-to-deploy-custom-model) with the updated `service/models/bloom/` checkpoint.
 Run from the repository root. Use `--start 0 --count 1` to run only the first task.
 
 ```bash

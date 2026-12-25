@@ -10,4 +10,4 @@ uv run python train/online/main.py
 - 标准化优势裁剪到 `[-2, 2]`。零优势样本不参与更新。用两条不同奖励的样本检查梯度方向，正优势提高已选 token 的对数概率，负优势降低它。
 - 当前损失是优势加权的策略梯度。采集数据没有旧策略逐 token 对数概率。优势裁剪与 PPO 概率比裁剪不同，当前也没有参考策略 KL 项。
 
-运行前停止 Berth 并确认八张 GPU 空闲。训练会自动合并 LoRA 并更新 `models/bloom`。重启 Berth 后用 `$vllm` 验证。
+运行前停止 Berth 并确认八张 GPU 空闲。训练会自动合并 LoRA 并更新 `service/models/bloom`。重启 Berth 后用 `$vllm` 验证。

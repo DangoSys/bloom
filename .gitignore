@@ -1,6 +1,5 @@
 .aws
 .venv
-/models/
 __pycache__/
 output/
 train/dataset/ball/qwen4/

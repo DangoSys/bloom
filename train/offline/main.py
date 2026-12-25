@@ -12,7 +12,7 @@ from train.offline import dataset, trainer
 
 def main():
     if (paths.MODEL / ".grpo_round").exists():
-        raise FileExistsError("SFT has already completed for models/bloom")
+        raise FileExistsError("SFT has already completed for service/models/bloom")
     data_dir = paths.ROLLOUTS / "selected"
     examples = dataset.build_dataset(data_dir, paths.MODEL)
     print(f"Encoded {len(examples)} training examples from {data_dir}.")

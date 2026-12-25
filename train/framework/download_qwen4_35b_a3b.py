@@ -6,7 +6,7 @@ from huggingface_hub import snapshot_download
 
 
 def main() -> None:
-    output_dir = Path(__file__).resolve().parents[2] / "models/bloom"
+    output_dir = Path(__file__).resolve().parents[2] / "service/models/bloom"
     if output_dir.exists() or output_dir.is_symlink():
         raise FileExistsError(output_dir)
     staging = output_dir.parent / ".download"

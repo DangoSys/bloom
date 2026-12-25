@@ -7,4 +7,4 @@ uv run python train/online/main.py
 ```
 
 The first round uses SFT and `output/rollouts/round-01`. Each successful
-round replaces `models/bloom` and selects the next batch for collection.
+round replaces `service/models/bloom` and selects the next batch for collection.

@@ -6,7 +6,7 @@
 uv run python harbor/collect.py
 ```
 
-1. 用 `$vllm` 确认 Berth 已加载当前 `models/bloom`，且沙箱可以访问该服务。
+1. 用 `$vllm` 确认 Berth 已加载当前 `service/models/bloom`，且沙箱可以访问该服务。
 2. 核对沙箱快照、任务提示、`tests/ball.txt` 和远端 EDA 的目标一致。当前模板依赖 `examples/prefab/units/balls`、远端同步和 `bbdev uvm` 的 `--ball` 选择器。若上游只支持 `--ip`，停止并报告接口差异。IP 测试不能证明 Ball 功能正确。
 3. 确认编译、仿真能返回所选 Ball 的真实结果。区分基础设施错误与设计自身失败，检查 `verifier` 日志验证评分依据。
 

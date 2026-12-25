@@ -15,4 +15,4 @@ uv run python train/online/main.py
 - Standardized advantages are clipped to `[-2, 2]`. Zero advantages contribute no updates. Check gradient direction with two different rewards. Positive advantages should increase the selected token log probability and negative ones should decrease it.
 - The loss implements an advantage-weighted policy gradient. Collected data lacks token-level old policy log probabilities. Advantage clipping differs from PPO ratio clipping. There is no reference-policy KL term.
 
-Stop Berth and free all eight GPUs before training. Training merges LoRA and updates `models/bloom`. Restart Berth and verify with `$vllm`.
+Stop Berth and free all eight GPUs before training. Training merges LoRA and updates `service/models/bloom`. Restart Berth and verify with `$vllm`.

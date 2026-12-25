@@ -75,7 +75,7 @@ def train_and_merge(worker_fn, gpu_count, model_dir, examples, round_number):
         (checkpoint / ".grpo_round").write_text(f"{round_number}\n", encoding="utf-8")
 
         # Linux can exchange two non-empty directories without a window where
-        # models/bloom is missing. The temporary directory then holds the old model.
+        # service/models/bloom is missing. The temporary directory then holds the old model.
         at_fdcwd, rename_exchange = -100, 2
         renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
         if renameat2(

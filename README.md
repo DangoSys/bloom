@@ -8,78 +8,90 @@ The best architecture intelligence will emerge here:)
 
 </div>
 
-## Bloom
+## Quick Start
 
-Bloom trains and evaluates models and publishes standalone checkpoints to
-[Hugging Face](https://huggingface.co/DangoSys/bloom).
-[Berth](https://github.com/DangoSys/berth) owns inference. Both Bloom and
-[Buckyball](https://github.com/DangoSys/buckyball) pin Berth at `service/`.
-Bloom uses local training output. Buckyball downloads a published release.
+Bloom uses uv to manage Python packages and virtual environments. To install uv, run the command below or follow the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/).
 
-## Train
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
 
-Run commands from the repository root with [uv](https://docs.astral.sh/uv/).
-Bloom uses one model directory, `models/bloom/`, from download through
-publication. Set up Berth once to read that directory.
+1. Installation
+
+Set up the Python environment and install the training dependencies.
+
+```bash
+uv sync
+```
+
+2. Activate the Python environment
+
+```bash
+source .venv/bin/activate
+```
+
+## Run the Loop
+
+### How to Deploy Custom Model
+
+1. Initialize [Berth](https://github.com/DangoSys/berth) and download the base model once into `service/models/bloom/`.
 
 ```bash
 git submodule update --init -- service
 ./service/deploy/install.sh
-mkdir -p service/models
-ln -sT ../../models/bloom service/models/bloom
 uv run python train/framework/download_qwen4_35b_a3b.py
 ```
 
-### Offline SFT
-
-Place selected demonstration trajectories directly in `output/rollouts/selected/`.
-Stop Berth before training so all eight GPUs are free.
-
-```bash
-uv run python train/offline/main.py
-```
-
-SFT trains the downloaded model and records round zero. Each training stage
-merges LoRA on CPU and replaces `models/bloom/` only after the new checkpoint
-is complete. The previous weights are discarded. Reserve temporary space for
-a second checkpoint during the merge. This operation uses Linux directory
-exchange on the same filesystem.
-
-### Collect scored rollouts
-
-Set up the [Harbor sandbox](harbor/README.md) and EDA server once.
-Start Berth and run collection in another terminal.
+2. Start the local vLLM server (`0.0.0.0:8000`). Binding to `0.0.0.0` lets local Harbor Docker sandboxes reach vLLM directly at `http://172.17.0.1:8000/v1`:
 
 ```bash
 uv run python service/deploy/main.py
 ```
 
+3. Verify the deployed model:
+
 ```bash
+curl -fsS http://127.0.0.1:8000/v1/models
+```
+
+### How to Generate Trace
+
+Harbor runs Ball tasks in Docker. The [sandbox](harbor/README.md) uses `service/harness/dsh` to call the local Berth model and sends hardware builds and UVM simulations to the EDA server.
+
+1. On the EDA server, start the `bbdev` server:
+
+```bash
+bbdev start --server --port 5300
+```
+
+2. After SFT, restart Berth, build the sandbox from a compatible Buckyball checkout and collect the first batch.
+
+```bash
+./harbor/install.sh /path/to/buckyball
 uv run python harbor/collect.py
 ```
 
-Harbor checks that Berth is serving the current checkpoint. The first batch
-goes to `output/rollouts/round-01/`. A completed batch cannot be overwritten.
+Harbor saves trajectories and `scores.jsonl` under `output/rollouts/round-01/`. See [Harbor](harbor/README.md) for the standalone trial.
 
-### Reinforcement learning with GRPO
+### How to Train
 
-Stop Berth and run the next training round.
+Stop `service/deploy/main.py` before training so all 8 GPUs are free for FSDP2 + LoRA training.
+
+Both stages replace `service/models/bloom/` with the merged model after successful training.
+
+1. **Offline SFT** uses selected demonstrations in `output/rollouts/selected/`.
+
+```bash
+uv run python train/offline/main.py
+```
+
+2. **Online Agent GRPO** uses the scored batch collected with the current model.
 
 ```bash
 uv run python train/online/main.py
 ```
 
-GRPO reads `models/bloom/` and its matching scored batch. The checkpoint's
-`.grpo_round` file records the last completed round. Collection and training
-use the next number, and a failed training run leaves the number unchanged.
-Restart Berth to evaluate the result or collect the next batch. Repeat collection
-and GRPO for each subsequent round.
-
-## Publish
-
-After evaluating the latest GRPO model, run the following command with
-Hugging Face write access. It validates `models/bloom` locally and immediately
-uploads the full checkpoint to [DangoSys/bloom](https://huggingface.co/DangoSys/bloom).
+3. Restart Berth to evaluate the model or collect the next round. To publish the validated GRPO model to [DangoSys/bloom](https://huggingface.co/DangoSys/bloom), run
 
 ```bash
 uv run python publish/main.py
