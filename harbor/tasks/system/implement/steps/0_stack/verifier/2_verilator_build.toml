@@ -1,0 +1,2 @@
+command = "verilator --build '--system {target}'"
+once = true

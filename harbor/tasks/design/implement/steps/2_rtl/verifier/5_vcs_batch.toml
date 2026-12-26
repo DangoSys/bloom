@@ -1,0 +1,1 @@
+command = "bebop-vcs --batch '--design {target} --test bare-tests'"

@@ -1,0 +1,4 @@
+command = "uvm --run '--unit {target}'"
+
+[ppa]
+performance = 1.0

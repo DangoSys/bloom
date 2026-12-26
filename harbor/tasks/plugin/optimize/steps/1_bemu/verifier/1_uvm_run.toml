@@ -1,0 +1,6 @@
+command = "uvm --run '--unit {target}'"
+strict_cycles = true
+measure = "elapsed"
+
+[ppa]
+performance = 1.0

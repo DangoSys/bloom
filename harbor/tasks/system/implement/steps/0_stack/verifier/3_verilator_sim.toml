@@ -1,0 +1,1 @@
+command = "verilator --sim '--system {target} --test {workload} --no-wave'"

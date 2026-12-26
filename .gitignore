@@ -2,7 +2,4 @@
 .venv
 __pycache__/
 output/
-train/dataset/ball/qwen4/
-train/online/rollouts/
-infer-bake/
 .ruff_cache/

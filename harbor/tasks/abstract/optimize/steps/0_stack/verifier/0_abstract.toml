@@ -1,0 +1,1 @@
+command = "{stack_tool} --build '--abstract {target}'"

@@ -54,21 +54,15 @@ curl -fsS http://127.0.0.1:8000/v1/models
 
 ### How to Generate Trace
 
-Harbor runs Ball tasks in Docker. The [sandbox](harbor/README.md) uses `service/harness/dsh` to call the local Berth model. Remote UVM trials require a sync-enabled bbdev client and EDA server.
+Harbor runs multi-step Buckyball tasks (`harbor/tasks/<level>/<mode>/`, running steps `0_stack` through `3_phy` or `3_fpga`/`4_phy`, parameterized by `--target`) in isolated Docker sandboxes. The [sandbox](harbor/README.md) uses `service/harness/dsh` to call the local Berth model.
 
-1. On the EDA server, start the `bbdev` server:
-
-```bash
-bbdev start --server --port 5300
-```
-
-2. After SFT, restart Berth and collect the first batch.
+After SFT, restart Berth and collect the next batch:
 
 ```bash
-uv run python harbor/collect.py --task harbor/tasks/ball
+uv run python harbor/collect.py --task harbor/tasks/plugin/implement --target balls/matadd
 ```
 
-Harbor saves trajectories and `scores.jsonl` under `output/rollouts/round-01/`. See [Harbor](harbor/README.md) for the standalone trial.
+Harbor saves trajectories and `scores.jsonl` under `output/rollouts/round-01/`. See [Harbor](harbor/README.md) for the task layout and sandbox setup.
 
 ### How to Train
 

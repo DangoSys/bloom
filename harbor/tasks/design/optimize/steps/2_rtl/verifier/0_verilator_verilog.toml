@@ -1,0 +1,1 @@
+command = "bebop-verilator --verilog '--design {target}'"

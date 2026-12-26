@@ -1,0 +1,1 @@
+command = "bebop-p2e --runworkload '--system {target} --test {workload} --bitstream {bitstream} --fpga-location {fpga_location}'"

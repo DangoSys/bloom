@@ -1,0 +1,2 @@
+command = "workload --build '--system {target}'"
+once = true

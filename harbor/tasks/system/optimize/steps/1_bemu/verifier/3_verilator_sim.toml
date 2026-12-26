@@ -1,0 +1,6 @@
+command = "bebop-verilator --sim '--system {target} --test {workload} --diff --no-wave'"
+measure = "elapsed"
+lock_cycles = true
+
+[ppa]
+performance = 1.0

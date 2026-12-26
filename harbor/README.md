@@ -1,48 +1,35 @@
 # Harbor and Berth
 
-Harbor runs Ball tasks in Docker. The sandbox runs `service/harness/dsh` from Berth and calls its local vLLM endpoint at `http://172.17.0.1:8000/v1`. The configured target for hardware builds and UVM runs is `bbdev` at `http://192.168.99.15:5300`.
+Harbor runs Buckyball tasks in Docker using `service/harness/dsh` from Berth against the local vLLM endpoint at `http://172.17.0.1:8000/v1`.
 
-## Layout
+## Task Layout
 
-- `install.sh` builds `bloom-dsh-sandbox:local` from a Buckyball snapshot, the sandbox files in `environment/` and the pinned harness in `service/harness/`.
-- `bloom-dsh/` uses Harbor’s headless runner and ATIF exporter. The agent checks that `dsh` resolves to `/opt/bloom/harness/dsh` in the image.
-- `tasks/ball/` contains a standalone `vec_add_i16` task and a separate catalog for batch collection. Both use the same verifier.
-- `collect.py` runs the selected tasks and publishes one JSONL file per scored session plus `scores.jsonl`. Full trial logs stay under `output/harbor-jobs/`.
+Each level × mode is one native Harbor multi-step task (`harbor/tasks/<level>/<mode>/`, **7 tasks total**), parameterized by `{target}`:
 
-## Batch collection
+- **Levels**:
+  - `plugin/{implement,optimize}` (`examples/playground/unit/{target}`): `0_stack` → `1_bemu` → `2_rtl` → `3_phy`
+  - `abstract/optimize` (**optimize only**; fixes `examples/`, `bbdev/`, `verify/`, `bb-tests/` and collects git diff patches over core framework dirs `stack/` → `bebop/` → `arch/` → `physical/`, evaluated against `--abstract {target}` and `--integration {target}`): `0_stack` → `1_bemu` → `2_rtl` → `3_phy`
+  - `system/{implement,optimize}` (`examples/playground/system/{target}`): `0_stack` → `1_bemu` → `2_rtl` → `3_fpga` → `4_phy`
+  - `design/{implement,optimize}` (`examples/designs/{target}`): `0_stack` → `1_bemu` → `2_rtl` → `3_fpga` → `4_phy`
+- **Modes**:
+  - `implement/`: deletes all editable layer scopes in `environment/Dockerfile` and wipes git history. Each step builds on the previous step in the same agent container and is verified in a fresh separate `bloom-buckyball:local` verifier container; steps `0..2` gate progression on `min_reward = 1.0`.
+  - `optimize/`: keeps the clean baseline intact. Each step measures the clean baseline then applies the agent's cumulative submission (directory copy for `plugin`/`system`/`design`, scoped `git diff` patch for `abstract`), gating `0..2` on `min_reward = 0.000001`.
+- **Stage 3 & 4 (`3_fpga` → `4_phy`)**: Harbor's `MultiStepTrial` executes steps sequentially, so on `system/` and `design/` `3_fpga` (FPGA via `bebop-p2e`) runs before `4_phy` (DC + PT + ICC2), without a `min_reward` gate blocking `4_phy`.
 
-Run `./scripts/install.sh` from the Bloom root. It fetches the pinned Buckyball revision and its `verify` submodule into a temporary directory, builds the image and removes the checkout. No local Buckyball checkout is required.
+Each task directory contains:
 
-The public Buckyball client supports `bbdev uvm --ball` but lacks the `BBDEV_REMOTE` workspace sync used by the verifier. Remote trials require a client and server with that support. Start `bbdev start --server --port 5300` on the EDA server.
+- `environment/Dockerfile` — agent image built on `bloom-buckyball:local`
+- `task.toml` — Harbor `[[steps]]` pipeline, `min_reward` gates, cumulative `[[steps.verifier.collect]]` hooks, and per-step scope metadata
+- `steps/<step>/instruction.md` — prompt for that stage
+- `steps/<step>/verifier/` — declarative numbered step files (`0_*.toml`, `1_*.toml`, ..., line 1 is a bare `bbdev` subcommand such as `compiler --build '--design {target}'`, `[ppa]` declares only the real metrics of that stage) plus that step's own `scorer.py`
 
-After SFT, [start Berth](../README.md#how-to-deploy-custom-model) with the updated `service/models/bloom/` checkpoint.
-Pass a task directory relative to the repository root. `--task` is required.
-The standalone directory runs `vec_add_i16`.
+During staging, `collect.py` maps each step's `verifier/` directory to Harbor's `steps/<step>/tests/` alongside `harbor/runtime/runner.py` and a clean `bloom-buckyball:local` verifier `Dockerfile`. After Harbor finishes, `collect.py` exports each executed step's trajectory and step-level reward into `output/rollouts/round-XX/scores.jsonl` (grouped per step for GRPO).
 
-```bash
-uv run python harbor/collect.py --task harbor/tasks/ball
-```
-
-For a generated task, append its catalog name to `harbor/tasks/ball/`.
-By default only that task runs. This example runs `matmul` and then `matmul_u8`
-in [catalog order](tasks/ball/catalog.py).
-
-```bash
-uv run python harbor/collect.py --task harbor/tasks/ball/matmul --count 2
-```
-
-The active model determines the numbered batch in `output/rollouts/`.
-An incomplete batch is never published. Train GRPO before collecting the next batch.
-
-## Standalone trial
+## Build and Collect
 
 ```bash
-PYTHONPATH=harbor/bloom-dsh OPENAI_API_KEY=bloom-local uv run --no-sync harbor run \
-  -p harbor/tasks/ball \
-  -a dsh_agent:DshAgent \
-  -m openai/bloom \
-  --base-url http://172.17.0.1:8000/v1 \
-  --ak context_window=131072 \
-  --ak max_tokens=8192 \
-  -o output/harbor-jobs
+./harbor/install.sh ../buckyball
+uv run python harbor/collect.py --task harbor/tasks/plugin/implement --target balls/matadd
+uv run python harbor/collect.py --task harbor/tasks/abstract/optimize --target dsa
+uv run python harbor/collect.py --task harbor/tasks/design/optimize --target piplus
 ```

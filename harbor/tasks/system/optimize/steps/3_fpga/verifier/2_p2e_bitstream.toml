@@ -1,0 +1,1 @@
+command = "bebop-p2e --buildbitstream '--system {target}'"

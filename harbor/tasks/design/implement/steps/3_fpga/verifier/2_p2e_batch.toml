@@ -1,0 +1,1 @@
+command = "bebop-p2e --batch '--design {target} --bitstream {bitstream} --test bare-tests --fpga-location {fpga_location}'"

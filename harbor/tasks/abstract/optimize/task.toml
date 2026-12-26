@@ -1,0 +1,146 @@
+schema_version = "1.4"
+multi_step_reward_strategy = "mean"
+
+[metadata]
+author = "bloom"
+level = "abstract"
+mode = "optimize"
+target = "{target}"
+root = "."
+
+[agent]
+timeout_sec = 3600
+
+[environment]
+workdir = "/workspace/buckyball"
+
+[verifier]
+timeout_sec = 7200
+environment_mode = "separate"
+
+[metadata.steps.0_stack]
+layer = "stack"
+scopes = ["stack"]
+apply = "patch"
+protect_phy = false
+
+[metadata.steps.1_bemu]
+layer = "bemu"
+scopes = ["stack", "bebop"]
+apply = "patch"
+protect_phy = false
+
+[metadata.steps.2_rtl]
+layer = "rtl"
+scopes = ["stack", "bebop", "arch"]
+apply = "patch"
+protect_phy = false
+
+[metadata.steps.3_phy]
+layer = "phy"
+scopes = ["stack", "bebop", "arch", "physical"]
+apply = "patch"
+protect_phy = false
+
+[[steps]]
+name = "0_stack"
+min_reward = 0.000001
+
+[[steps.verifier.collect]]
+command = """
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+cd /workspace/buckyball
+base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
+tmp_index="$(mktemp)"
+trap 'rm -f "$tmp_index"' EXIT
+cp .git/index "$tmp_index"
+existing=()
+for d in stack; do
+  if [ -e "$d" ]; then existing+=("$d"); fi
+done
+if [ "${#existing[@]}" -gt 0 ]; then
+  GIT_INDEX_FILE="$tmp_index" git add -A -- "${existing[@]}"
+  GIT_INDEX_FILE="$tmp_index" git diff --cached --binary "$base" -- "${existing[@]}" > /logs/artifacts/submission/changes.patch
+else
+  : > /logs/artifacts/submission/changes.patch
+fi
+"""
+
+[[steps]]
+name = "1_bemu"
+min_reward = 0.000001
+
+[[steps.verifier.collect]]
+command = """
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+cd /workspace/buckyball
+base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
+tmp_index="$(mktemp)"
+trap 'rm -f "$tmp_index"' EXIT
+cp .git/index "$tmp_index"
+existing=()
+for d in stack bebop; do
+  if [ -e "$d" ]; then existing+=("$d"); fi
+done
+if [ "${#existing[@]}" -gt 0 ]; then
+  GIT_INDEX_FILE="$tmp_index" git add -A -- "${existing[@]}"
+  GIT_INDEX_FILE="$tmp_index" git diff --cached --binary "$base" -- "${existing[@]}" > /logs/artifacts/submission/changes.patch
+else
+  : > /logs/artifacts/submission/changes.patch
+fi
+"""
+
+[[steps]]
+name = "2_rtl"
+min_reward = 0.000001
+
+[[steps.verifier.collect]]
+command = """
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+cd /workspace/buckyball
+base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
+tmp_index="$(mktemp)"
+trap 'rm -f "$tmp_index"' EXIT
+cp .git/index "$tmp_index"
+existing=()
+for d in stack bebop arch; do
+  if [ -e "$d" ]; then existing+=("$d"); fi
+done
+if [ "${#existing[@]}" -gt 0 ]; then
+  GIT_INDEX_FILE="$tmp_index" git add -A -- "${existing[@]}"
+  GIT_INDEX_FILE="$tmp_index" git diff --cached --binary "$base" -- "${existing[@]}" > /logs/artifacts/submission/changes.patch
+else
+  : > /logs/artifacts/submission/changes.patch
+fi
+"""
+
+[[steps]]
+name = "3_phy"
+
+[[steps.verifier.collect]]
+command = """
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+cd /workspace/buckyball
+base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
+tmp_index="$(mktemp)"
+trap 'rm -f "$tmp_index"' EXIT
+cp .git/index "$tmp_index"
+existing=()
+for d in stack bebop arch physical; do
+  if [ -e "$d" ]; then existing+=("$d"); fi
+done
+if [ "${#existing[@]}" -gt 0 ]; then
+  GIT_INDEX_FILE="$tmp_index" git add -A -- "${existing[@]}"
+  GIT_INDEX_FILE="$tmp_index" git diff --cached --binary "$base" -- "${existing[@]}" > /logs/artifacts/submission/changes.patch
+else
+  : > /logs/artifacts/submission/changes.patch
+fi
+"""

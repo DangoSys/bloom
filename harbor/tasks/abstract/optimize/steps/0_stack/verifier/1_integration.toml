@@ -1,0 +1,4 @@
+command = "{stack_tool} --build '--integration {target}'"
+
+[ppa]
+performance = 1.0

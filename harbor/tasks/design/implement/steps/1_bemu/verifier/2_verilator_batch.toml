@@ -1,0 +1,1 @@
+command = "bebop-verilator --batch '--design {target} --test bare-tests --diff'"

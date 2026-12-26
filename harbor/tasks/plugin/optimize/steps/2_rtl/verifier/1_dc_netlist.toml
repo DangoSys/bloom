@@ -1,0 +1,2 @@
+command = "dc --netlist '--unit {target}'"
+optional = true

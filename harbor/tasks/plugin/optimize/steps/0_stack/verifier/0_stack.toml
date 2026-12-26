@@ -1,0 +1,4 @@
+command = "{stack_tool} --build '--unit {target}'"
+
+[ppa]
+performance = 1.0

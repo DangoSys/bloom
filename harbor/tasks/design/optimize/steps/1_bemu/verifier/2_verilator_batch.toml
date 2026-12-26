@@ -1,0 +1,6 @@
+command = "bebop-verilator --batch '--design {target} --test bare-tests --diff'"
+measure = "elapsed"
+lock_cycles = true
+
+[ppa]
+performance = 1.0

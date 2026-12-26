@@ -1,0 +1,4 @@
+command = "verilator --sim '--system {target} --test {workload} --no-wave'"
+
+[ppa]
+performance = 1.0

@@ -1,0 +1,1 @@
+command = "dc --area '--unit {target}'"

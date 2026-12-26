@@ -1,0 +1,1 @@
+command = "dc --netlist '--design {target}'"

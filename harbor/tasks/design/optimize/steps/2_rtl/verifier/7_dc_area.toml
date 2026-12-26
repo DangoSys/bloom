@@ -1,0 +1,5 @@
+command = "dc --area '--design {target}'"
+optional = true
+
+[ppa]
+area = 1.0

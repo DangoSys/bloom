@@ -1,0 +1,4 @@
+command = "dc --area '--system {target}'"
+
+[ppa]
+area = 1.0

@@ -1,0 +1,1 @@
+command = "bebop-verilator --sim '--system {target} --test {workload} --diff --no-wave'"

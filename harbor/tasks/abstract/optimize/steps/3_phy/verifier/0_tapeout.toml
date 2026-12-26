@@ -1,0 +1,5 @@
+command = "tapeout --{stage} '--integration {target}'"
+
+[ppa]
+power = 1.0
+area = 1.0

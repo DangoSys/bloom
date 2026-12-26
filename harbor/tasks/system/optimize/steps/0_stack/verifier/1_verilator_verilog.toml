@@ -1,0 +1,2 @@
+command = "verilator --verilog '--system {target}'"
+once = true

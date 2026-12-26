@@ -1,38 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ $# -gt 1 ]]; then
+  echo "Usage: $0 [buckyball-dir]" >&2
+  exit 2
+fi
+
 harbor_dir="$(cd "$(dirname "$0")" && pwd)"
+bloom_dir="$(cd "$harbor_dir/.." && pwd)"
+buckyball_dir="$(cd "${1:-$bloom_dir/../buckyball}" && pwd)"
+
+for required in flake.nix flake.lock bbdev/bbdev examples/playground; do
+  if [[ ! -e "$buckyball_dir/$required" ]]; then
+    echo "Missing required Buckyball path: $buckyball_dir/$required" >&2
+    exit 1
+  fi
+done
+
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 stage="$work/image"
-mkdir -p "$stage/buckyball" "$stage/harness" "$work/dsh"
+mkdir -p "$stage/harness" "$stage/buckyball" "$work/dsh"
 
-echo "Fetching Buckyball and its verification sources..."
-buckyball="$work/buckyball"
-git clone --depth 1 --branch 0.3.0-alpha \
-  https://github.com/DangoSys/buckyball.git "$buckyball"
-git -C "$buckyball" submodule update --init --depth 1 -- verify
-
-echo "Staging the Buckyball sandbox sources..."
-rsync -ar --files-from=- \
-  --exclude='output/' --exclude='target/' --exclude='build/' --exclude='out/' \
-  --exclude='__pycache__/' --exclude='*.log' --exclude='ucli.key' \
-  --exclude='*.vcd' --exclude='*.fsdb' --exclude='*.saif' --exclude='*.vdb' \
-  "$buckyball/" "$stage/buckyball/" <<'FILES'
-.agents/
-examples/build.sc
-examples/prefab/balls/
-arch/src/main/scala/
-verify/uvm/
-docs/
-bbdev/bbdev
-bbdev/api/utils/
-FILES
-
-cd "$harbor_dir/.."
-image="$(.venv/bin/python -c 'import tomllib; print(tomllib.load(open("harbor/tasks/ball/task.toml", "rb"))["environment"]["docker_image"])')"
-cp harbor/environment/nix-shim "$stage/"
+cd "$bloom_dir"
+image="bloom-buckyball:local"
 cp -r service/harness/{dsh,profile,packages} "$stage/harness/"
+
+echo "Staging local Buckyball snapshot from $buckyball_dir..."
+rsync -a --filter=':- .gitignore' \
+  --exclude='.git' \
+  --exclude='/bbdev/api/.venv' \
+  --exclude='/bbdev/api/data' \
+  "$buckyball_dir/" "$stage/buckyball/"
 
 echo "Building the pinned DeepSeek Harness..."
 source_dir=thirdparty/deepseek-harness
@@ -53,8 +52,8 @@ rsync -a --exclude=node_modules --exclude='*.map' --exclude='*.tsbuildinfo' ./ "
 cd "$runtime"
 corepack pnpm --filter '@deepseek-ai/dsh...' install --prod --frozen-lockfile \
   --ignore-scripts --offline
-# Workspace peers resolve from pnpm's shared dependency directory.
 ln -s .pnpm/node_modules/@deepseek-ai node_modules/@deepseek-ai
 
 echo "Building $image..."
-docker build -f "$harbor_dir/environment/Dockerfile" -t "$image" "$stage"
+docker build --network=host --build-arg HTTPS_PROXY \
+  -f "$harbor_dir/runtime/Dockerfile" -t "$image" "$stage"

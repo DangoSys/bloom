@@ -1,0 +1,2 @@
+command = "uvm --run '--unit {target}'"
+strict_cycles = true

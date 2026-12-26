@@ -1,0 +1,2 @@
+command = "bebop-verilator --build '--design {target}'"
+once = true

@@ -1,0 +1,1 @@
+command = "dc --power '--design {target}'"

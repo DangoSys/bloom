@@ -1,0 +1,1 @@
+command = "dc --netlist '--system {target}'"

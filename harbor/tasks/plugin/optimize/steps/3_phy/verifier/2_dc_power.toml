@@ -1,0 +1,4 @@
+command = "dc --power '--unit {target}'"
+
+[ppa]
+power = 1.0

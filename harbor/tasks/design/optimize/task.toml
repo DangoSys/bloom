@@ -1,0 +1,160 @@
+schema_version = "1.4"
+multi_step_reward_strategy = "mean"
+
+[metadata]
+author = "bloom"
+level = "design"
+mode = "optimize"
+target = "{target}"
+root = "examples/designs/{target}"
+
+[agent]
+timeout_sec = 3600
+
+[environment]
+workdir = "/workspace/buckyball"
+
+[verifier]
+timeout_sec = 7200
+environment_mode = "separate"
+
+[metadata.steps.0_stack]
+layer = "stack"
+scopes = ["workloads"]
+protect_phy = false
+
+[metadata.steps.1_bemu]
+layer = "bemu"
+scopes = ["workloads", "emu"]
+protect_phy = false
+
+[metadata.steps.2_rtl]
+layer = "rtl"
+scopes = ["workloads", "emu", "top/arch"]
+protect_phy = false
+
+[metadata.steps.3_fpga]
+layer = "fpga"
+scopes = ["workloads", "emu", "top/arch"]
+protect_phy = false
+
+[metadata.steps.4_phy]
+layer = "phy"
+scopes = ["workloads", "emu", "top/arch", "top/tapeout"]
+protect_phy = true
+
+[[steps]]
+name = "0_stack"
+min_reward = 0.000001
+
+[[steps.verifier.collect]]
+command = '''
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+root="/workspace/buckyball/examples/designs/{target}"
+if [ -e "$root/workloads" ] || [ -L "$root/workloads" ]; then
+  cp -a "$root/workloads" "/logs/artifacts/submission/workloads"
+fi
+'''
+
+[[steps]]
+name = "1_bemu"
+min_reward = 0.000001
+
+[[steps.verifier.collect]]
+command = '''
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+root="/workspace/buckyball/examples/designs/{target}"
+if [ -e "$root/workloads" ] || [ -L "$root/workloads" ]; then
+  cp -a "$root/workloads" "/logs/artifacts/submission/workloads"
+fi
+if [ -d "$root/emu" ] && [ ! -L "$root/emu" ]; then
+  mkdir -p /logs/artifacts/submission/emu
+  find "$root/emu" -mindepth 1 -maxdepth 1 ! -name target -exec cp -a {} /logs/artifacts/submission/emu/ +
+elif [ -e "$root/emu" ] || [ -L "$root/emu" ]; then
+  cp -a "$root/emu" /logs/artifacts/submission/emu
+fi
+'''
+
+[[steps]]
+name = "2_rtl"
+min_reward = 0.000001
+
+[[steps.verifier.collect]]
+command = '''
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+root="/workspace/buckyball/examples/designs/{target}"
+if [ -e "$root/workloads" ] || [ -L "$root/workloads" ]; then
+  cp -a "$root/workloads" "/logs/artifacts/submission/workloads"
+fi
+if [ -d "$root/emu" ] && [ ! -L "$root/emu" ]; then
+  mkdir -p /logs/artifacts/submission/emu
+  find "$root/emu" -mindepth 1 -maxdepth 1 ! -name target -exec cp -a {} /logs/artifacts/submission/emu/ +
+elif [ -e "$root/emu" ] || [ -L "$root/emu" ]; then
+  cp -a "$root/emu" /logs/artifacts/submission/emu
+fi
+if [ -e "$root/top/arch" ] || [ -L "$root/top/arch" ]; then
+  mkdir -p "/logs/artifacts/submission/top"
+  cp -a "$root/top/arch" "/logs/artifacts/submission/top/arch"
+fi
+'''
+
+[[steps]]
+name = "3_fpga"
+
+[steps.verifier]
+timeout_sec = 14400
+
+[[steps.verifier.collect]]
+command = '''
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+root="/workspace/buckyball/examples/designs/{target}"
+if [ -e "$root/workloads" ] || [ -L "$root/workloads" ]; then
+  cp -a "$root/workloads" "/logs/artifacts/submission/workloads"
+fi
+if [ -d "$root/emu" ] && [ ! -L "$root/emu" ]; then
+  mkdir -p /logs/artifacts/submission/emu
+  find "$root/emu" -mindepth 1 -maxdepth 1 ! -name target -exec cp -a {} /logs/artifacts/submission/emu/ +
+elif [ -e "$root/emu" ] || [ -L "$root/emu" ]; then
+  cp -a "$root/emu" /logs/artifacts/submission/emu
+fi
+if [ -e "$root/top/arch" ] || [ -L "$root/top/arch" ]; then
+  mkdir -p "/logs/artifacts/submission/top"
+  cp -a "$root/top/arch" "/logs/artifacts/submission/top/arch"
+fi
+'''
+
+[[steps]]
+name = "4_phy"
+
+[[steps.verifier.collect]]
+command = '''
+set -euo pipefail
+rm -rf /logs/artifacts/submission
+mkdir -p /logs/artifacts/submission
+root="/workspace/buckyball/examples/designs/{target}"
+if [ -e "$root/workloads" ] || [ -L "$root/workloads" ]; then
+  cp -a "$root/workloads" "/logs/artifacts/submission/workloads"
+fi
+if [ -d "$root/emu" ] && [ ! -L "$root/emu" ]; then
+  mkdir -p /logs/artifacts/submission/emu
+  find "$root/emu" -mindepth 1 -maxdepth 1 ! -name target -exec cp -a {} /logs/artifacts/submission/emu/ +
+elif [ -e "$root/emu" ] || [ -L "$root/emu" ]; then
+  cp -a "$root/emu" /logs/artifacts/submission/emu
+fi
+if [ -e "$root/top/arch" ] || [ -L "$root/top/arch" ]; then
+  mkdir -p "/logs/artifacts/submission/top"
+  cp -a "$root/top/arch" "/logs/artifacts/submission/top/arch"
+fi
+if [ -e "$root/top/tapeout" ] || [ -L "$root/top/tapeout" ]; then
+  mkdir -p "/logs/artifacts/submission/top"
+  cp -a "$root/top/tapeout" "/logs/artifacts/submission/top/tapeout"
+fi
+'''

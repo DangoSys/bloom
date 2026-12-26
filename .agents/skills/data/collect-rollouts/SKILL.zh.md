@@ -1,13 +1,13 @@
 # 采集带奖励的轨迹
 
-必须用 `--task` 指定相对仓库根目录的任务路径。批量任务可用 `--task harbor/tasks/ball/matmul`，默认只跑这一题，可用 `--count` 指定连续任务数量。
+使用多阶段任务目录 `--task harbor/tasks/<level>/<mode>`（串行推进 `0_stack` 到 `3_phy` 或 `3_fpga`/`4_phy`）和一个或多个 `--target` 显式指定采集目标：
 
 ```bash
-uv run python harbor/collect.py --task harbor/tasks/ball
+uv run python harbor/collect.py --task harbor/tasks/plugin/implement --target balls/matadd
 ```
 
 1. 用 `$vllm` 确认 Berth 已加载当前 `service/models/bloom`，且沙箱可以访问该服务。
-2. 核对沙箱快照、任务提示、`tests/ball.txt` 和远端 EDA 的目标一致。当前模板依赖 `examples/prefab/balls`、远端同步和 `bbdev uvm` 的 `--ball` 选择器。若上游只支持 `--ip`，停止并报告接口差异。IP 测试不能证明 Ball 功能正确。
-3. 确认编译、仿真能返回所选 Ball 的真实结果。区分基础设施错误与设计自身失败，检查 `verifier` 日志验证评分依据。
+2. 核对 `bloom-buckyball:local` 沙箱快照来自最新本地 Buckyball（`./harbor/install.sh ../buckyball`），并确认所选任务所需的验证工具（Verilator、UVM+VCS、DC/PTPX/ICC2）在环境中可用。
+3. 确认独立 verifier 输出真实结果（`result.json` 与 `reward.txt`）。区分基础设施缺工具错误（trial error）与设计/时序失败（`0.0` 分），优化任务核对 `baseline` 与 `candidate` 的 PPA 对比。
 
-首次任务失败立即停止，检查 `output/harbor-jobs` 下打印出的作业目录。所有任务通过采集校验后才发布批次。核对轨迹和分数数量等于任务数乘采样数。`$grpo` 自动读取本轮数据。
+首次任务失败立即停止，检查 `output/harbor-jobs` 下打印出的作业目录。所有任务通过采集校验后才发布批次。核对轨迹和分数数量等于所有样本实际执行的 step 总数。`$grpo` 自动读取本轮数据。

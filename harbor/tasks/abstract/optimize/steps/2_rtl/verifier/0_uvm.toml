@@ -1,0 +1,4 @@
+command = "uvm --run '--integration {target}'"
+
+[ppa]
+performance = 1.0
